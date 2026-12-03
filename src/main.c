@@ -46,9 +46,11 @@ int main(/*int argc, char *argv*/) {
 }
 
 void renderFrame(framebuffer *fb, camera *camera, model *models, int modelsSize) {
+	double camMat[4][4];
+	getCameraMatrix(camera, camMat);
 	int i;
 	for (i = 0; i < modelsSize; i++) {
-		renderModel(fb, camera, &models[i]);
+		renderModel(fb, camMat, &models[i]);
 	}
 	return;
 }

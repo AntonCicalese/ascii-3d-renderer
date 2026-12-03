@@ -5,11 +5,13 @@ typedef struct{
 } colorRGB;
 
 typedef struct{
-	vec3 a, b, c;
+	vec3 *v1, *v2, *v3;
 	colorRGB color;
 } tri;
 
 typedef struct{
+	vec3 *vertices;
+	int vertexCount;
 	tri *tris;
 	int trisCount;
 } mesh;
