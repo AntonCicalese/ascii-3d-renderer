@@ -2,7 +2,7 @@
 #define MAT4_H
 
 #include <math.h>
-#include <vec4.h>
+#include "vec4.h"
 
 void setIdentityMatrix(double *mat);
 void multiplyMatrix(double *matA, double *matB, double *matC);
