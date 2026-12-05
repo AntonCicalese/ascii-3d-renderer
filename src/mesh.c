@@ -1,8 +1,5 @@
 #include "vec3.h"
-
-typedef struct{
-	unsigned char r, g ,b;
-} colorRGB;
+#include "colorRGB.h"
 
 typedef struct{
 	int idx1, idx2, idx3;
@@ -13,5 +10,5 @@ typedef struct{
 	vec3 *vertices;
 	int vertexCount;
 	tri *tris;
-	int trisCount;
+	int triCount;
 } mesh;

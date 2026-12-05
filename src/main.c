@@ -13,58 +13,75 @@
 #define HEIGHT 60
 /*Remember to divide the height by 2 due to character height*/
 
-void renderFrame(framebuffer *fb, camera *camera, model *models, int modelsSize);
+void renderFrame(framebuffer *fb, camera *camera, model *models, int modelsSize, renderMode mode);
 void generateTestCube(mesh *m);
 
-int main(/*int argc, char *argv*/) {
+int main(int argc, char **argv) {
 	framebuffer fBuffer; int bufferWidth, bufferHeight;
 	camera camera; vec3 camPos, camRot;
 	model *models;
 	int modelsSize = 0;
-	/* TO ADD: argument read*/
-	bufferWidth = WIDTH;
-	bufferHeight = HEIGHT;
-	
-	//newBuffer(&fBuffer, bufferWidth, bufferHeight);
-	camPos.x = 0; camPos.y = 0; camPos.z = 0;
-	camRot.x = 0; camRot.y = 0; camRot.z = 0;
-	camera.pos = camPos; camera.rot = camRot;
-	models = malloc(1 * sizeof(*models));
-	/* TEST CUBE */
-	mesh cubeMesh; generateTestCube(&cubeMesh);
-	if(cubeMesh.trisCount == 0){printf("Error generating cube mesh!\n"); return 1;}
-	model cubeModel; cubeModel.refMesh = &cubeMesh;
-	vec3 tVec, rVec;
-	tVec.x=0; tVec.y=0; tVec.z=4;
-	rVec.x=0; rVec.y=0; rVec.z=0;
-	cubeModel.translationVector = tVec;
-	cubeModel.rotationVector = rVec;
-	models[0] = cubeModel;
-	modelsSize++;
-	
-	printf("\033[2J\033[?25l"); /* clear and hide cursor */
 	int time = 0;
-	while(true) {
-		newBuffer(&fBuffer, bufferWidth, bufferHeight);
-		//models[0].rotationVector.x += 0.1308;
-		models[0].rotationVector.y += 0.1308;
-		models[0].rotationVector.z += 0.1308;
-		renderFrame(&fBuffer, &camera, models, modelsSize);
-		printBuffer(&fBuffer);
-		printf("\033[H");
-		usleep(1000000/FRAME_RATE);
-		time++;
+	renderMode mode = MODE_VERTEX;
+	if (argc < 2) {
+		printf("Error, not enough arguments!\n");
+	} else {
+		/* Argument read*/
+		switch (argv[1][0]-'0') {
+			case 0:
+				mode = MODE_VERTEX;
+				break;
+			case 1:
+				mode = MODE_WIREFRAME;
+				break;
+			case 2:
+				mode = MODE_SOLID;
+				break;
+		}
+		bufferWidth = WIDTH;
+		bufferHeight = HEIGHT;
+		
+		//newBuffer(&fBuffer, bufferWidth, bufferHeight);
+		camPos.x = 0; camPos.y = 0; camPos.z = 0;
+		camRot.x = 0; camRot.y = 0; camRot.z = 0;
+		camera.pos = camPos; camera.rot = camRot;
+		models = malloc(1 * sizeof(*models));
+		/* TEST CUBE */
+		mesh cubeMesh; generateTestCube(&cubeMesh);
+		if(cubeMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
+		model cubeModel; cubeModel.refMesh = &cubeMesh;
+		vec3 tVec, rVec;
+		tVec.x=0; tVec.y=0; tVec.z=4;
+		rVec.x=0; rVec.y=0; rVec.z=0;
+		cubeModel.translationVector = tVec;
+		cubeModel.rotationVector = rVec;
+		models[0] = cubeModel;
+		modelsSize++;
+		
+		printf("\033[2J\033[?25l"); /* clear and hide cursor */
+		
+		while(true) {
+			newBuffer(&fBuffer, bufferWidth, bufferHeight);
+			models[0].rotationVector.x += 0.1308;
+			models[0].rotationVector.y += 0.1308;
+			models[0].rotationVector.z += 0.0654;
+			renderFrame(&fBuffer, &camera, models, modelsSize, mode);
+			printBuffer(&fBuffer);
+			printf("\033[H");
+			usleep(1000000/FRAME_RATE);
+			time++;
+		}
+		printf("\033[?25h"); /* show cursor */
 	}
-	printf("\033[?25h"); /* show cursor */
 	return 0;
 }
 
-void renderFrame(framebuffer *fb, camera *camera, model *models, int modelsSize) {
+void renderFrame(framebuffer *fb, camera *camera, model *models, int modelsSize, renderMode mode) {
 	double camMat[4][4];
 	getCameraMatrix(camera, &camMat[0][0]);
 	int i;
 	for (i = 0; i < modelsSize; i++) {
-		renderModel(fb, &camMat[0][0], &models[i]);
+		renderModel(fb, &camMat[0][0], &models[i], mode);
 	}
 	return;
 }
@@ -107,7 +124,7 @@ void generateTestCube(mesh *m) {
         m->vertices = NULL;
         m->vertexCount = 0;
         m->tris = NULL;
-        m->trisCount = 0;
+        m->triCount = 0;
         return;
     }
 
@@ -127,5 +144,5 @@ void generateTestCube(mesh *m) {
     m->vertices = v;
     m->vertexCount = 8;
     m->tris = t;
-    m->trisCount = 12;
+    m->triCount = 12;
 }

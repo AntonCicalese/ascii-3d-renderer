@@ -9,18 +9,26 @@
 #include "framebuffer.h"
 #include "camera.h"
 #include "model.h"
+#include "colorRGB.h"
 
 #define PI 3.14159265358979323846
 
-#define NEAR_PLANE_Z 1
+#define PROJ_PLANE_Z 1
+
+typedef enum {
+	MODE_VERTEX, // only vertices
+	MODE_WIREFRAME, // only face edges
+	MODE_SOLID, // filled tris
+	MODE_SHADED // shaded solid
+} renderMode;
 
 void drawLine(vec2 p1, vec2 p2, framebuffer *fb);
 void drawPoint(int x, int y, char ch, framebuffer *fb);
-void drawTris(vec2 p1, vec2 p2, vec2 p3, framebuffer *fb);
+void drawPointColored(int x, int y, char ch, colorRGB color, framebuffer *fb);
+void drawTris(vec2 p1, vec2 p2, vec2 p3, colorRGB color, framebuffer *fb);
 void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight);
 
-
-void renderModel(framebuffer *fb, double *camMat, model *model) {
+void renderModel(framebuffer *fb, double *camMat, model *model, renderMode mode) {
 	int i; vec3 rotVect, tranVect;
 	double transformMat[4][4], tempMat1[4][4], tempMat2[4][4];
 	vec2 *processedVertices = malloc(model->refMesh->vertexCount * sizeof(vec2)); 
@@ -55,29 +63,46 @@ void renderModel(framebuffer *fb, double *camMat, model *model) {
 		vrtx4.z = vrtx3->z; vrtx4.w = 1;
 		vrtx4 = matrixByVector(&transformMat[0][0], &vrtx4);
 		/* View -> Projection */
-		proj.x = vrtx4.x * NEAR_PLANE_Z / vrtx4.z; proj.x++;
-		proj.y = vrtx4.y * NEAR_PLANE_Z / vrtx4.z; proj.y++;
+		proj.x = vrtx4.x * PROJ_PLANE_Z / vrtx4.z; proj.x++;
+		proj.y = vrtx4.y * PROJ_PLANE_Z / vrtx4.z; proj.y++;
 		if (proj.x > 0 && proj.x < 2 && proj.y > 0 && proj.y < 2) {
 			proj.x = proj.x * fb->width / 2;
 			proj.y = proj.y * fb->height / 2;
 			processedVertices[i] = proj;
-			drawPoint(round(proj.x), round(proj.y), 'X', fb);
 		}
 	}
-	/*drawLine(processedVertices[0], processedVertices[1], fb);
-	drawLine(processedVertices[0], processedVertices[2], fb);
-	drawLine(processedVertices[2], processedVertices[3], fb);
-	drawLine(processedVertices[3], processedVertices[1], fb);
-	drawLine(processedVertices[4], processedVertices[5], fb);
-	drawLine(processedVertices[4], processedVertices[6], fb);
-	drawLine(processedVertices[6], processedVertices[7], fb);
-	drawLine(processedVertices[5], processedVertices[7], fb);
-	drawLine(processedVertices[0], processedVertices[4], fb);
-	drawLine(processedVertices[1], processedVertices[5], fb);
-	drawLine(processedVertices[2], processedVertices[6], fb);
-	drawLine(processedVertices[3], processedVertices[7], fb);*/
+	switch (mode) {
+		case MODE_VERTEX:
+			for (i = 0; i < model->refMesh->vertexCount; i++)
+				drawPoint(processedVertices[i].x, processedVertices[i].y,  'X', fb);
+			break;
+		case MODE_WIREFRAME:
+			drawLine(processedVertices[0], processedVertices[1], fb);
+			drawLine(processedVertices[0], processedVertices[2], fb);
+			drawLine(processedVertices[2], processedVertices[3], fb);
+			drawLine(processedVertices[3], processedVertices[1], fb);
+			drawLine(processedVertices[4], processedVertices[5], fb);
+			drawLine(processedVertices[4], processedVertices[6], fb);
+			drawLine(processedVertices[6], processedVertices[7], fb);
+			drawLine(processedVertices[5], processedVertices[7], fb);
+			drawLine(processedVertices[0], processedVertices[4], fb);
+			drawLine(processedVertices[1], processedVertices[5], fb);
+			drawLine(processedVertices[2], processedVertices[6], fb);
+			drawLine(processedVertices[3], processedVertices[7], fb);
+			break;
+		case MODE_SOLID:
+			for (i = 0; i < model->refMesh->triCount; i++)
+				drawTris(processedVertices[model->refMesh->tris[i].idx1],
+					processedVertices[model->refMesh->tris[i].idx2],
+					processedVertices[model->refMesh->tris[i].idx3], 
+					model->refMesh->tris[i].color, fb);
+			break;
+			break;
+		case MODE_SHADED:
+			break;
+	}
 	
-	drawTris(processedVertices[0], processedVertices[1], processedVertices[2], fb);
+	
 	
 	free(processedVertices);
 	return;
@@ -97,8 +122,8 @@ void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
     else
         sy = -1;
 
-    dx = fabs(p1.x - p2.x);
-    dy = fabs(p1.y - p2.y);
+    dx = fabs(round(p1.x) - round(p2.x));
+    dy = fabs(round(p1.y) - round(p2.y));
     if (dx > dy)
         dmax = dx;
     else
@@ -107,7 +132,7 @@ void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
 
     i = 0; j = 0;
     printf("Plotting line dx: %f dy: %f dmax: %f\n", dx, dy, dmax);
-    while (abs(i) < dmax) { /* i index moves on major direction */
+    while (abs(i) <= dmax) { /* i index moves on major direction */
         //printf("Line step: %d %d ", abs(i), j);
         if(dx > dy) { /* Horizontal */
 			drawPoint(round(p1.x + i), round(p1.y + j), '@', fb);
@@ -127,6 +152,7 @@ void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
 			i += sy;
         }
     }
+	
     return;
 }
 
@@ -135,7 +161,15 @@ void drawPoint(int x, int y, char ch, framebuffer *fb) {
 	fb->buffer[idx].c = ch;
 }
 
-void drawTris(vec2 p1, vec2 p2, vec2 p3, framebuffer *fb) {
+void drawPointColored(int x, int y, char ch, colorRGB color, framebuffer *fb) {
+	int idx = y * (fb->width) + x; 
+	fb->buffer[idx].c = ch;
+	fb->buffer[idx].r = color.r;
+	fb->buffer[idx].g = color.g;
+	fb->buffer[idx].b = color.b;
+}
+
+void drawTris(vec2 p1, vec2 p2, vec2 p3, colorRGB color, framebuffer *fb) {
 	vec2 bbTopLeft, bbBottomRight, cndPnt;
 	vec2 p1p2, p2p3, p3p1;
 	int i, j;
@@ -147,10 +181,10 @@ void drawTris(vec2 p1, vec2 p2, vec2 p3, framebuffer *fb) {
 	for (i = bbTopLeft.y; i <= bbBottomRight.y; i++) {
 		for (j = bbTopLeft.x; j <= bbBottomRight.x; j++) {
 			cndPnt.y = i; cndPnt.x = j;
-			if (detFromVec2(difVec2(&cndPnt, &p1), p1p2) > 0 &&
-				detFromVec2(difVec2(&cndPnt, &p2), p2p3) > 0 &&
-				detFromVec2(difVec2(&cndPnt, &p3), p3p1) > 0) {
-				drawPoint(j, i, '#', fb);
+			if (detFromVec2(p1p2, difVec2(&cndPnt, &p1)) > 0 &&
+				detFromVec2(p2p3, difVec2(&cndPnt, &p2)) > 0 &&
+				detFromVec2(p3p1, difVec2(&cndPnt, &p3)) > 0) {
+				drawPointColored(j, i, '#', color, fb);
 			}
 		}
 	}

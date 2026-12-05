@@ -5,6 +5,8 @@
 #include "camera.h"
 #include "model.h"
 
-void renderModel(framebuffer *fb, double *camMat, model *model);
+typedef enum {MODE_VERTEX, MODE_WIREFRAME, MODE_SOLID, MODE_SHADED} renderMode;
+
+void renderModel(framebuffer *fb, double *camMat, model *model, renderMode mode);
 
 #endif
