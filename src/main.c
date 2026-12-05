@@ -69,9 +69,6 @@ void renderFrame(framebuffer *fb, camera *camera, model *models, int modelsSize)
 	return;
 }
 
-#include <stdlib.h>
-#include "mesh.h"
-
 void generateTestCube(mesh *m) {
     static const double verts[8][3] = {
         {-1, -1, -1},  /* 0 */
@@ -84,20 +81,20 @@ void generateTestCube(mesh *m) {
         { 1,  1,  1}   /* 7 */
     };
 
-    /* vertex indices (same winding as before) + color */
+    /* front faces: counterclockwise as seen from outside */
     static const struct { int a, b, c; colorRGB color; } faces[12] = {
         /* front (z = -1): red */
-        {0, 4, 5, {255,   0,   0}}, {0, 5, 1, {255,   0,   0}},
+        {0, 5, 4, {255,   0,   0}}, {0, 1, 5, {255,   0,   0}},
         /* back (z = +1): green */
-        {2, 7, 6, {  0, 255,   0}}, {2, 3, 7, {  0, 255,   0}},
+        {2, 6, 7, {  0, 255,   0}}, {2, 7, 3, {  0, 255,   0}},
         /* left (x = -1): blue */
-        {0, 2, 6, {  0,   0, 255}}, {0, 6, 4, {  0,   0, 255}},
+        {0, 6, 2, {  0,   0, 255}}, {0, 4, 6, {  0,   0, 255}},
         /* right (x = +1): yellow */
-        {1, 7, 3, {255, 255,   0}}, {1, 5, 7, {255, 255,   0}},
+        {1, 3, 7, {255, 255,   0}}, {1, 7, 5, {255, 255,   0}},
         /* down (y = -1): magenta */
-        {0, 1, 3, {255,   0, 255}}, {0, 3, 2, {255,   0, 255}},
+        {0, 3, 1, {255,   0, 255}}, {0, 2, 3, {255,   0, 255}},
         /* up (y = +1): cyan */
-        {4, 7, 5, {  0, 255, 255}}, {4, 6, 7, {  0, 255, 255}}
+        {4, 5, 7, {  0, 255, 255}}, {4, 7, 6, {  0, 255, 255}}
     };
 
     int i;
@@ -121,9 +118,9 @@ void generateTestCube(mesh *m) {
     }
 
     for (i = 0; i < 12; i++) {
-        t[i].v1 = &v[faces[i].a];
-        t[i].v2 = &v[faces[i].b];
-        t[i].v3 = &v[faces[i].c];
+        t[i].idx1 = faces[i].a;
+        t[i].idx2 = faces[i].b;
+        t[i].idx3 = faces[i].c;
         t[i].color = faces[i].color;
     }
 

@@ -3,4 +3,6 @@
 
 typedef struct {double x, y;} vec2;
 
+vec2 difVec2(vec2 *v1, vec2 *v2);
+
 #endif

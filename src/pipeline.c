@@ -4,6 +4,7 @@
 #include "vec2.h"
 #include "vec3.h"
 #include "vec4.h"
+#include "mat2.h"
 #include "mat4.h"
 #include "framebuffer.h"
 #include "camera.h"
@@ -63,7 +64,7 @@ void renderModel(framebuffer *fb, double *camMat, model *model) {
 			drawPoint(round(proj.x), round(proj.y), 'X', fb);
 		}
 	}
-	drawLine(processedVertices[0], processedVertices[1], fb);
+	/*drawLine(processedVertices[0], processedVertices[1], fb);
 	drawLine(processedVertices[0], processedVertices[2], fb);
 	drawLine(processedVertices[2], processedVertices[3], fb);
 	drawLine(processedVertices[3], processedVertices[1], fb);
@@ -74,7 +75,9 @@ void renderModel(framebuffer *fb, double *camMat, model *model) {
 	drawLine(processedVertices[0], processedVertices[4], fb);
 	drawLine(processedVertices[1], processedVertices[5], fb);
 	drawLine(processedVertices[2], processedVertices[6], fb);
-	drawLine(processedVertices[3], processedVertices[7], fb);
+	drawLine(processedVertices[3], processedVertices[7], fb);*/
+	
+	drawTris(processedVertices[0], processedVertices[1], processedVertices[2], fb);
 	
 	free(processedVertices);
 	return;
@@ -115,7 +118,7 @@ void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
             }
 			i += sx;
         } else { /* Vertical */
-			drawPoint(round(p1.x + j), round(p1.y + i), '#', fb);
+			drawPoint(round(p1.x + j), round(p1.y + i), '@', fb);
             err += 2*dx;
             if (err > dy) {
                 err -= 2*dy;
@@ -133,9 +136,24 @@ void drawPoint(int x, int y, char ch, framebuffer *fb) {
 }
 
 void drawTris(vec2 p1, vec2 p2, vec2 p3, framebuffer *fb) {
-	vec2 bbTopLeft, bbBottomRight;
+	vec2 bbTopLeft, bbBottomRight, cndPnt;
+	vec2 p1p2, p2p3, p3p1;
+	int i, j;
 	findBoundingBox(p1, p2, p3, &bbTopLeft, &bbBottomRight);
-		
+	bbTopLeft.x = round(bbTopLeft.x); bbTopLeft.y = round(bbTopLeft.y);
+	bbBottomRight.x = round(bbBottomRight.x); bbBottomRight.y = round(bbBottomRight.y);
+	
+	p1p2 = difVec2(&p2, &p1); p2p3 = difVec2(&p3, &p2); p3p1 = difVec2(&p1, &p3);
+	for (i = bbTopLeft.y; i <= bbBottomRight.y; i++) {
+		for (j = bbTopLeft.x; j <= bbBottomRight.x; j++) {
+			cndPnt.y = i; cndPnt.x = j;
+			if (detFromVec2(difVec2(&cndPnt, &p1), p1p2) > 0 &&
+				detFromVec2(difVec2(&cndPnt, &p2), p2p3) > 0 &&
+				detFromVec2(difVec2(&cndPnt, &p3), p3p1) > 0) {
+				drawPoint(j, i, '#', fb);
+			}
+		}
+	}
 }
 
 void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight) {

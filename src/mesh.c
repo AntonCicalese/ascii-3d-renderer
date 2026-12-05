@@ -5,7 +5,7 @@ typedef struct{
 } colorRGB;
 
 typedef struct{
-	vec3 *v1, *v2, *v3;
+	int idx1, idx2, idx3;
 	colorRGB color;
 } tri;
 
