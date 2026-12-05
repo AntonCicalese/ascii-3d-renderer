@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "pipeline.h"
 #include "framebuffer.h"
 #include "camera.h"
@@ -7,8 +8,9 @@
 #include "model.h"
 #include "vec3.h"
 
-#define WIDTH 160
-#define HEIGHT 45
+#define FRAME_RATE 20
+#define WIDTH 120
+#define HEIGHT 60
 /*Remember to divide the height by 2 due to character height*/
 
 void renderFrame(framebuffer *fb, camera *camera, model *models, int modelsSize);
@@ -23,7 +25,7 @@ int main(/*int argc, char *argv*/) {
 	bufferWidth = WIDTH;
 	bufferHeight = HEIGHT;
 	
-	newBuffer(&fBuffer, bufferWidth, bufferHeight);
+	//newBuffer(&fBuffer, bufferWidth, bufferHeight);
 	camPos.x = 0; camPos.y = 0; camPos.z = 0;
 	camRot.x = 0; camRot.y = 0; camRot.z = 0;
 	camera.pos = camPos; camera.rot = camRot;
@@ -33,15 +35,27 @@ int main(/*int argc, char *argv*/) {
 	if(cubeMesh.trisCount == 0){printf("Error generating cube mesh!\n"); return 1;}
 	model cubeModel; cubeModel.refMesh = &cubeMesh;
 	vec3 tVec, rVec;
-	tVec.x=0; tVec.y=0; tVec.z=8;
+	tVec.x=0; tVec.y=0; tVec.z=4;
 	rVec.x=0; rVec.y=0; rVec.z=0;
 	cubeModel.translationVector = tVec;
 	cubeModel.rotationVector = rVec;
 	models[0] = cubeModel;
 	modelsSize++;
 	
-	renderFrame(&fBuffer, &camera, models, modelsSize);
-	printBuffer(&fBuffer);
+	printf("\033[2J\033[?25l"); /* clear and hide cursor */
+	int time = 0;
+	while(true) {
+		newBuffer(&fBuffer, bufferWidth, bufferHeight);
+		//models[0].rotationVector.x += 0.1308;
+		models[0].rotationVector.y += 0.1308;
+		models[0].rotationVector.z += 0.1308;
+		renderFrame(&fBuffer, &camera, models, modelsSize);
+		printBuffer(&fBuffer);
+		printf("\033[H");
+		usleep(1000000/FRAME_RATE);
+		time++;
+	}
+	printf("\033[?25h"); /* show cursor */
 	return 0;
 }
 

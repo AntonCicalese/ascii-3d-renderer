@@ -1,4 +1,6 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
 #include "vec2.h"
 #include "vec3.h"
 #include "vec4.h"
@@ -11,33 +13,32 @@
 
 #define NEAR_PLANE_Z 1
 
-void zeroMatrix(double *mat, int size);
-void printMatrix(double *mat, int size);
+void drawLine(vec2 p1, vec2 p2, framebuffer *fb);
+void drawPoint(int x, int y, char ch, framebuffer *fb);
+void drawTris(vec2 p1, vec2 p2, vec2 p3, framebuffer *fb);
+void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight);
+
 
 void renderModel(framebuffer *fb, double *camMat, model *model) {
-	int i, idx; vec3 rotVect, tranVect;
+	int i; vec3 rotVect, tranVect;
 	double transformMat[4][4], tempMat1[4][4], tempMat2[4][4];
+	vec2 *processedVertices = malloc(model->refMesh->vertexCount * sizeof(vec2)); 
 	vec2 proj;
-	printf("RENDERING MODEL ...\n");
 	rotVect = model->rotationVector;
 	tranVect = model->translationVector;
 	
 	setIdentityMatrix(&transformMat[0][0]);
-	zeroMatrix(&tempMat2[0][0], 4);
-	printMatrix(&transformMat[0][0], 4);
+	//printMatrix(&transformMat[0][0], 4);
 	/* Rotation around local model origin */
 	setX3DRotationMatrix(&tempMat1[0][0], rotVect.x);
-	printf("X-axis rotation matrix:\n"); printMatrix(&tempMat1[0][0], 4);
 	multiplyMatrix(&transformMat[0][0],  &tempMat1[0][0], &tempMat2[0][0]);
-	printf("Rotating on X-axis\n"); printMatrix(&tempMat2[0][0], 4);
+	/*printf("Rotating on X-axis\n"); printMatrix(&tempMat2[0][0], 4);*/
 	setY3DRotationMatrix(&tempMat1[0][0], rotVect.y);
-	printf("Y-axis rotation matrix:\n"); printMatrix(&tempMat1[0][0], 4);
 	multiplyMatrix(&tempMat2[0][0],  &tempMat1[0][0], &transformMat[0][0]);
-	printf("Rotating on X-axis\n"); printMatrix(&transformMat[0][0], 4);
+	/*printf("Rotating on Y-axis\n"); printMatrix(&transformMat[0][0], 4);*/
 	setZ3DRotationMatrix(&tempMat1[0][0], rotVect.z);	
-	printf("Z-axis rotation matrix:\n"); printMatrix(&tempMat1[0][0], 4);
 	multiplyMatrix(&transformMat[0][0], &tempMat1[0][0], &tempMat2[0][0]);
-	printf("Rotating on X-axis\n"); printMatrix(&tempMat2[0][0], 4);
+	/*printf("Rotating on Z-axis\n"); printMatrix(&tempMat2[0][0], 4);*/
 	
 	/* Translation (Model -> World coordinates) */
 	tempMat2[0][3] = tranVect.x;
@@ -46,42 +47,117 @@ void renderModel(framebuffer *fb, double *camMat, model *model) {
 	
 	/* (World -> Camera coordinates) */
 	multiplyMatrix(camMat, &tempMat2[0][0], &transformMat[0][0]);
-	printf("Vertex count: %d | Matrix:\n", model->refMesh->vertexCount);
-	printMatrix(&transformMat[0][0], 4);
 	for (i = 0; i < model->refMesh->vertexCount; i++) {
 		/* Model -> View */
 		vec3 *vrtx3 = &(model->refMesh->vertices[i]);
-		//printf("Input vrtx %d: %f %f %f\n", i, vrtx3->x, vrtx3->y, vrtx3->z);
 		vec4 vrtx4; vrtx4.x = vrtx3->x; vrtx4.y = vrtx3->y;
 		vrtx4.z = vrtx3->z; vrtx4.w = 1;
-		printf("Input vrtx %d: %f %f %f\n", i, vrtx4.x, vrtx4.y, vrtx4.z);
-		
 		vrtx4 = matrixByVector(&transformMat[0][0], &vrtx4);
-		printf("Processed vrtx %d: %f %f %f\n", i, vrtx4.x, vrtx4.y, vrtx4.z);
 		/* View -> Projection */
 		proj.x = vrtx4.x * NEAR_PLANE_Z / vrtx4.z; proj.x++;
 		proj.y = vrtx4.y * NEAR_PLANE_Z / vrtx4.z; proj.y++;
-		//printf("Vrtx %d projection: %f %f\n", i, proj.x, proj.y);
 		if (proj.x > 0 && proj.x < 2 && proj.y > 0 && proj.y < 2) {
-			/* projX : 2 = newProjX : fb->width */
 			proj.x = proj.x * fb->width / 2;
 			proj.y = proj.y * fb->height / 2;
-			idx = ((int)proj.x) * (fb->width) + ((int)proj.y);
-			fb->buffer[idx].c = '#';
+			processedVertices[i] = proj;
+			drawPoint(round(proj.x), round(proj.y), 'X', fb);
 		}
 	}
+	drawLine(processedVertices[0], processedVertices[1], fb);
+	drawLine(processedVertices[0], processedVertices[2], fb);
+	drawLine(processedVertices[2], processedVertices[3], fb);
+	drawLine(processedVertices[3], processedVertices[1], fb);
+	drawLine(processedVertices[4], processedVertices[5], fb);
+	drawLine(processedVertices[4], processedVertices[6], fb);
+	drawLine(processedVertices[6], processedVertices[7], fb);
+	drawLine(processedVertices[5], processedVertices[7], fb);
+	drawLine(processedVertices[0], processedVertices[4], fb);
+	drawLine(processedVertices[1], processedVertices[5], fb);
+	drawLine(processedVertices[2], processedVertices[6], fb);
+	drawLine(processedVertices[3], processedVertices[7], fb);
 	
+	free(processedVertices);
 	return;
 }
 
-void printMatrix(double *mat, int size) {
-	int i, j;
+void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
+    double dx, dy, dmax, err;
+    int i, j, sx, sy;
 	
-	for(i = 0; i < size; i++) {
-		for(j = 0; j < size; j++) {
-			printf("%2.0lf ", mat[i * size + j]);
-		}
-		printf("\n");
-	}	
+    if (p1.x < p2.x)
+        sx = 1;
+	else
+        sx = -1;
+	
+	if (p1.y < p2.y)
+        sy = 1;
+    else
+        sy = -1;
+
+    dx = fabs(p1.x - p2.x);
+    dy = fabs(p1.y - p2.y);
+    if (dx > dy)
+        dmax = dx;
+    else
+        dmax = dy;
+    err = 0;
+
+    i = 0; j = 0;
+    printf("Plotting line dx: %f dy: %f dmax: %f\n", dx, dy, dmax);
+    while (abs(i) < dmax) { /* i index moves on major direction */
+        //printf("Line step: %d %d ", abs(i), j);
+        if(dx > dy) { /* Horizontal */
+			drawPoint(round(p1.x + i), round(p1.y + j), '@', fb);
+            err += 2*dy;
+            if (err > dx) {
+                err -= 2*dx;
+                j += sy;
+            }
+			i += sx;
+        } else { /* Vertical */
+			drawPoint(round(p1.x + j), round(p1.y + i), '#', fb);
+            err += 2*dx;
+            if (err > dy) {
+                err -= 2*dy;
+                j += sx;
+            }
+			i += sy;
+        }
+    }
+    return;
+}
+
+void drawPoint(int x, int y, char ch, framebuffer *fb) {
+	int idx = y * (fb->width) + x; 
+	fb->buffer[idx].c = ch;
+}
+
+void drawTris(vec2 p1, vec2 p2, vec2 p3, framebuffer *fb) {
+	vec2 bbTopLeft, bbBottomRight;
+	findBoundingBox(p1, p2, p3, &bbTopLeft, &bbBottomRight);
+		
+}
+
+void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight) {
+	bbBottomRight->x = p1.x;
+	bbTopLeft->x = p1.x;
+	if (p2.x > bbBottomRight->x)
+		bbBottomRight->x = p2.x;
+	if (p2.x < bbTopLeft->x)
+		bbTopLeft->x = p2.x;
+	if (p3.x > bbBottomRight->x)
+		bbBottomRight->x = p3.x;
+	if (p3.x < bbTopLeft->x)
+		bbTopLeft->x = p3.x;
+	bbBottomRight->y = p1.y;
+	bbTopLeft->y = p1.y;
+	if (p2.y > bbBottomRight->y)
+		bbBottomRight->y = p2.y;
+	if (p2.y < bbTopLeft->y)
+		bbTopLeft->y = p2.y;
+	if (p3.y > bbBottomRight->y)
+		bbBottomRight->y = p3.y;
+	if (p3.y < bbTopLeft->y)
+		bbTopLeft->y = p3.y;
 	return;
 }

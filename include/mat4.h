@@ -10,5 +10,7 @@ vec4 matrixByVector(double *mat, vec4 *vec);
 void setX3DRotationMatrix(double *mat, double rad);
 void setY3DRotationMatrix(double *mat, double rad);
 void setZ3DRotationMatrix(double *mat, double rad);
+void zeroMatrix(double *mat, int size);
+void printMatrix(double *mat, int size);
 
 #endif
