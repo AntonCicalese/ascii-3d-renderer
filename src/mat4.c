@@ -10,6 +10,7 @@ vec4 matrixByVector(double *mat, vec4 *vec);
 void setX3DRotationMatrix(double *mat, double rad);
 void setY3DRotationMatrix(double *mat, double rad);
 void setZ3DRotationMatrix(double *mat, double rad);
+void transposeMatrix4(double *mat, double *trMat);
 void zeroMatrix(double *mat, int size);
 void printMatrix(double *mat, int size);
 
@@ -76,6 +77,16 @@ void setZ3DRotationMatrix(double *mat, double rad) {
 	mat[1*MAT_SIZE+0] = sin(rad); mat[1*MAT_SIZE+1] = cos(rad); mat[1*MAT_SIZE+2] = 0; mat[1*MAT_SIZE+3] = 0;
 	mat[2*MAT_SIZE+0] = 0; mat[2*MAT_SIZE+1] = 0; mat[2*MAT_SIZE+2] = 1; mat[2*MAT_SIZE+3] = 0;
 	mat[3*MAT_SIZE+0] = 0; mat[3*MAT_SIZE+1] = 0; mat[3*MAT_SIZE+2] = 0; mat[3*MAT_SIZE+3] = 1;
+	return;
+}
+
+void transposeMatrix4(double *mat, double *trMat) {
+	int i, j;
+	for (i = 0; i < MAT_SIZE; i++) {
+		for (j = 0; j < MAT_SIZE; j++) {
+			trMat[j*MAT_SIZE+i] = mat[i*MAT_SIZE+j];
+		}
+	}
 	return;
 }
 

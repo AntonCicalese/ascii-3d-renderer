@@ -9,6 +9,7 @@
 #include "model.h"
 #include "vec3.h"
 #include "vec4.h"
+#include "mat4.h"
 
 #define FRAME_RATE 20
 #define WIDTH 120
@@ -23,7 +24,7 @@ int main(int argc, char **argv) {
 	struct termios newTerm;
 	char inCh;
 	framebuffer fBuffer; int bufferWidth, bufferHeight;
-	camera camera; vec3 camPos, camRot; vec4 lightDir, camMov;
+	camera camera; vec3 camPos, camRot; vec4 lightDir, camTran;
 	model *models;
 	int modelsSize = 0;
 	int time = 0, running = 1;
@@ -69,8 +70,10 @@ int main(int argc, char **argv) {
 		
 		/* CAMERA */
 		camPos.x = 0; camPos.y = 0; camPos.z = 0;
+		camera.pos = camPos;
 		camRot.x = 0; camRot.y = 0; camRot.z = 0;
-		camera.pos = camPos; camera.rot = camRot;
+		setIdentityMatrix(&(camera.rot[0][0]));
+		rotateCameraLocal(&camera, camRot);
 		
 		/* GLOBAL LIGHT (length must be 1) */
 		lightDir.x = 0; lightDir.y = 0; lightDir.z = 1; lightDir.w = 0;
@@ -97,36 +100,58 @@ int main(int argc, char **argv) {
 					case 27: /* ESC key */
 						running = 0; break;
 					case 'w':
-						camMov.z = 0.1; camMov.x = 0;
-						camMov.y = 0; camMov.w = 0;
-						moveCameraLocal(&camera, camMov);
+						camTran.x = 0; camTran.y = 0;
+						camTran.z = 0.1; camTran.w = 0;
+						moveCameraLocal(&camera, camTran);
 						break;
 					case 'a':
-						camMov.z = 0; camMov.x = -0.1;
-						camMov.y = 0; camMov.w = 0;
-						moveCameraLocal(&camera, camMov);
+						camTran.x = -0.1; camTran.y = 0;
+						camTran.z = 0; camTran.w = 0;
+						moveCameraLocal(&camera, camTran);
 						break;
 					case 's':
-						camMov.z = -0.1; camMov.x = 0;
-						camMov.y = 0; camMov.w = 0;
-						moveCameraLocal(&camera, camMov);
+						camTran.x = 0; camTran.y = 0;
+						camTran.z = -0.1; camTran.w = 0;
+						moveCameraLocal(&camera, camTran);
 						break;
 					case 'd':
-						camMov.z = 0; camMov.x = 0.1;
-						camMov.y = 0; camMov.w = 0;
-						moveCameraLocal(&camera, camMov);
+						camTran.x = 0.1; camTran.y = 0;
+						camTran.y = 0; camTran.w = 0;
+						moveCameraLocal(&camera, camTran);
+						break;
+					case 'q':
+						camTran.x = 0; camTran.y = 0;
+						camTran.y = 0.1; camTran.w = 0;
+						moveCameraLocal(&camera, camTran);
+						break;
+					case 'e':
+						camTran.x = 0; camTran.y = 0;
+						camTran.y = -0.1; camTran.w = 0;
+						moveCameraLocal(&camera, camTran);
 						break;
 					case 'i':
-						camera.rot.x += 0.1;
+						camRot.x = 0.0174; camRot.y = 0; camRot.z = 0;
+						rotateCameraLocal(&camera, camRot);
 						break;
 					case 'j':
-						camera.rot.y -= 0.1;
+						camRot.x = 0; camRot.y = -0.0174; camRot.z = 0;
+						rotateCameraLocal(&camera, camRot);
 						break;
 					case 'k':
-						camera.rot.x -= 0.1;
+						camRot.x = -0.0174; camRot.y = 0; camRot.z = 0;
+						rotateCameraLocal(&camera, camRot);
 						break;
 					case 'l':
-						camera.rot.y += 0.1;
+						camRot.x = 0; camRot.y = 0.0174; camRot.z = 0;
+						rotateCameraLocal(&camera, camRot);
+						break;
+					case 'u':
+						camRot.x = 0; camRot.y = 0; camRot.z = -0.0174;
+						rotateCameraLocal(&camera, camRot);
+						break;
+					case 'o':
+						camRot.x = 0; camRot.y = 0; camRot.z = 0.0174;
+						rotateCameraLocal(&camera, camRot);
 						break;
 					default:
 						printf("%c", inCh);
@@ -135,7 +160,7 @@ int main(int argc, char **argv) {
 			/* Frame generation */
 			newBuffer(&fBuffer, bufferWidth, bufferHeight);
 			//models[0].rotationVector.x += 0.0981;
-			//models[0].rotationVector.y += 0.1308;
+			models[0].rotationVector.y += 0.1308;
 			//models[0].rotationVector.z += 0.0654;
 			renderFrame(&fBuffer, &camera, &lightDir, models, modelsSize, mode);
 			printBuffer(&fBuffer);
