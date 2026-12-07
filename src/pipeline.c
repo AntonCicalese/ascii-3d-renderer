@@ -14,40 +14,44 @@
 #define PI 3.14159265358979323846
 
 #define PROJ_PLANE_Z 1
+#define DEFAULT_CHAR '#'
 
 typedef enum {
 	MODE_VERTEX, // only vertices
 	MODE_WIREFRAME, // only face edges
 	MODE_SOLID, // filled tris
-	MODE_SHADED // shaded solid
+	MODE_FLAT_CHAR, // flat shaded using char ramp
+	MODE_FLAT_COLOR // flat shaded using color brightness and fixed char
 } renderMode;
 
+char charFromRamp(const char *ramp, const int rampLen, double lightCoef);
+vec3 vec4to3(vec4 *v);
 void drawLine(vec2 p1, vec2 p2, framebuffer *fb);
 void drawPoint(int x, int y, char ch, framebuffer *fb);
 void drawPointColored(int x, int y, char ch, colorRGB color, framebuffer *fb);
-void drawTris(vec2 p1, vec2 p2, vec2 p3, colorRGB color, framebuffer *fb);
+void drawTris(vec2 p1, vec2 p2, vec2 p3, char ch, colorRGB color, framebuffer *fb);
 void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight);
 
-void renderModel(framebuffer *fb, double *camMat, model *model, renderMode mode) {
-	int i; vec3 rotVect, tranVect;
-	double transformMat[4][4], tempMat1[4][4], tempMat2[4][4];
-	vec2 *processedVertices = malloc(model->refMesh->vertexCount * sizeof(vec2)); 
-	vec2 proj;
+void renderModel(framebuffer *fb, double *camMat, model *model, vec4 *lightDir, renderMode mode) {
+	const char ramp[11] = " .:-=+*#%@"; char ch;
+	const int rampLen = sizeof(ramp) - 1;
+	int i; colorRGB color;
+	vec3 rotVect, tranVect, normalVect, *vrtx3; vec4 vrtx4;
+	double transformMat[4][4], tempMat1[4][4], tempMat2[4][4], lightCoef;
+	vec2 proj, *projVerts; vec3 *procVerts;
+	projVerts = malloc(model->refMesh->vertexCount * sizeof(vec2)); 
+	procVerts = malloc(model->refMesh->vertexCount * sizeof(vec3)); 
+	
 	rotVect = model->rotationVector;
 	tranVect = model->translationVector;
 	
 	setIdentityMatrix(&transformMat[0][0]);
-	//printMatrix(&transformMat[0][0], 4);
-	/* Rotation around local model origin */
 	setX3DRotationMatrix(&tempMat1[0][0], rotVect.x);
 	multiplyMatrix(&transformMat[0][0],  &tempMat1[0][0], &tempMat2[0][0]);
-	/*printf("Rotating on X-axis\n"); printMatrix(&tempMat2[0][0], 4);*/
 	setY3DRotationMatrix(&tempMat1[0][0], rotVect.y);
 	multiplyMatrix(&tempMat2[0][0],  &tempMat1[0][0], &transformMat[0][0]);
-	/*printf("Rotating on Y-axis\n"); printMatrix(&transformMat[0][0], 4);*/
 	setZ3DRotationMatrix(&tempMat1[0][0], rotVect.z);	
 	multiplyMatrix(&transformMat[0][0], &tempMat1[0][0], &tempMat2[0][0]);
-	/*printf("Rotating on Z-axis\n"); printMatrix(&tempMat2[0][0], 4);*/
 	
 	/* Translation (Model -> World coordinates) */
 	tempMat2[0][3] = tranVect.x;
@@ -58,54 +62,89 @@ void renderModel(framebuffer *fb, double *camMat, model *model, renderMode mode)
 	multiplyMatrix(camMat, &tempMat2[0][0], &transformMat[0][0]);
 	for (i = 0; i < model->refMesh->vertexCount; i++) {
 		/* Model -> View */
-		vec3 *vrtx3 = &(model->refMesh->vertices[i]);
-		vec4 vrtx4; vrtx4.x = vrtx3->x; vrtx4.y = vrtx3->y;
+		vrtx3 = &(model->refMesh->vertices[i]);
+		vrtx4.x = vrtx3->x; vrtx4.y = vrtx3->y;
 		vrtx4.z = vrtx3->z; vrtx4.w = 1;
 		vrtx4 = matrixByVector(&transformMat[0][0], &vrtx4);
+		procVerts[i] = vec4to3(&vrtx4);
 		/* View -> Projection */
 		proj.x = vrtx4.x * PROJ_PLANE_Z / vrtx4.z; proj.x++;
 		proj.y = vrtx4.y * PROJ_PLANE_Z / vrtx4.z; proj.y++;
 		if (proj.x > 0 && proj.x < 2 && proj.y > 0 && proj.y < 2) {
 			proj.x = proj.x * fb->width / 2;
 			proj.y = proj.y * fb->height / 2;
-			processedVertices[i] = proj;
+			projVerts[i] = proj;
 		}
 	}
+	*lightDir = matrixByVector(camMat, lightDir);
 	switch (mode) {
 		case MODE_VERTEX:
 			for (i = 0; i < model->refMesh->vertexCount; i++)
-				drawPoint(processedVertices[i].x, processedVertices[i].y,  'X', fb);
+				drawPoint(projVerts[i].x, projVerts[i].y,  'X', fb);
 			break;
 		case MODE_WIREFRAME:
-			drawLine(processedVertices[0], processedVertices[1], fb);
-			drawLine(processedVertices[0], processedVertices[2], fb);
-			drawLine(processedVertices[2], processedVertices[3], fb);
-			drawLine(processedVertices[3], processedVertices[1], fb);
-			drawLine(processedVertices[4], processedVertices[5], fb);
-			drawLine(processedVertices[4], processedVertices[6], fb);
-			drawLine(processedVertices[6], processedVertices[7], fb);
-			drawLine(processedVertices[5], processedVertices[7], fb);
-			drawLine(processedVertices[0], processedVertices[4], fb);
-			drawLine(processedVertices[1], processedVertices[5], fb);
-			drawLine(processedVertices[2], processedVertices[6], fb);
-			drawLine(processedVertices[3], processedVertices[7], fb);
+			drawLine(projVerts[0], projVerts[1], fb);
+			drawLine(projVerts[0], projVerts[2], fb);
+			drawLine(projVerts[2], projVerts[3], fb);
+			drawLine(projVerts[3], projVerts[1], fb);
+			drawLine(projVerts[4], projVerts[5], fb);
+			drawLine(projVerts[4], projVerts[6], fb);
+			drawLine(projVerts[6], projVerts[7], fb);
+			drawLine(projVerts[5], projVerts[7], fb);
+			drawLine(projVerts[0], projVerts[4], fb);
+			drawLine(projVerts[1], projVerts[5], fb);
+			drawLine(projVerts[2], projVerts[6], fb);
+			drawLine(projVerts[3], projVerts[7], fb);
 			break;
 		case MODE_SOLID:
 			for (i = 0; i < model->refMesh->triCount; i++)
-				drawTris(processedVertices[model->refMesh->tris[i].idx1],
-					processedVertices[model->refMesh->tris[i].idx2],
-					processedVertices[model->refMesh->tris[i].idx3], 
-					model->refMesh->tris[i].color, fb);
+				drawTris(projVerts[model->refMesh->tris[i].idx1],
+					projVerts[model->refMesh->tris[i].idx2],
+					projVerts[model->refMesh->tris[i].idx3], 
+					DEFAULT_CHAR, model->refMesh->tris[i].color, fb);
 			break;
+		case MODE_FLAT_CHAR:
+			for (i = 0; i < model->refMesh->triCount; i++) {
+				normalVect = normalizeVec3(crossVec3(difVec3(&procVerts[model->refMesh->tris[i].idx2], &procVerts[model->refMesh->tris[i].idx1]),
+					difVec3(&procVerts[model->refMesh->tris[i].idx3], &procVerts[model->refMesh->tris[i].idx1])));
+				lightCoef = dotVec3(normalVect, vec4to3(lightDir));
+				ch = charFromRamp(&ramp[0], rampLen, lightCoef);
+				drawTris(projVerts[model->refMesh->tris[i].idx1],
+					projVerts[model->refMesh->tris[i].idx2],
+					projVerts[model->refMesh->tris[i].idx3], 
+					ch, model->refMesh->tris[i].color, fb);
+			}
 			break;
-		case MODE_SHADED:
+		case MODE_FLAT_COLOR:
+			for (i = 0; i < model->refMesh->triCount; i++) {
+				normalVect = normalizeVec3(crossVec3(difVec3(&procVerts[model->refMesh->tris[i].idx2], &procVerts[model->refMesh->tris[i].idx1]),
+					difVec3(&procVerts[model->refMesh->tris[i].idx3], &procVerts[model->refMesh->tris[i].idx1])));
+				lightCoef = dotVec3(normalVect, vec4to3(lightDir));
+				color.r = model->refMesh->tris[i].color.r*lightCoef;
+				color.g = model->refMesh->tris[i].color.g*lightCoef;
+				color.b = model->refMesh->tris[i].color.b*lightCoef;
+				drawTris(projVerts[model->refMesh->tris[i].idx1],
+					projVerts[model->refMesh->tris[i].idx2],
+					projVerts[model->refMesh->tris[i].idx3], 
+					DEFAULT_CHAR, color, fb);
+			}
 			break;
 	}
-	
-	
-	
-	free(processedVertices);
+	free(projVerts);
+	free(procVerts);
 	return;
+}
+
+char charFromRamp(const char *ramp, const int rampLen, double lightCoef) {
+	if (lightCoef < 0) lightCoef = 0;
+	else if (lightCoef > 1) lightCoef = 1;
+	return ramp[(int)round(lightCoef * (rampLen - 1))];
+}
+
+vec3 vec4to3(vec4 *v) {
+	vec3 out;
+	out.x = v->x; out.y = v->y; out.z = v->z;
+	return out;
 }
 
 void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
@@ -131,7 +170,6 @@ void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
     err = 0;
 
     i = 0; j = 0;
-    printf("Plotting line dx: %f dy: %f dmax: %f\n", dx, dy, dmax);
     while (abs(i) <= dmax) { /* i index moves on major direction */
         //printf("Line step: %d %d ", abs(i), j);
         if(dx > dy) { /* Horizontal */
@@ -169,7 +207,7 @@ void drawPointColored(int x, int y, char ch, colorRGB color, framebuffer *fb) {
 	fb->buffer[idx].b = color.b;
 }
 
-void drawTris(vec2 p1, vec2 p2, vec2 p3, colorRGB color, framebuffer *fb) {
+void drawTris(vec2 p1, vec2 p2, vec2 p3, char ch, colorRGB color, framebuffer *fb) {
 	vec2 bbTopLeft, bbBottomRight, cndPnt;
 	vec2 p1p2, p2p3, p3p1;
 	int i, j;
@@ -184,7 +222,7 @@ void drawTris(vec2 p1, vec2 p2, vec2 p3, colorRGB color, framebuffer *fb) {
 			if (detFromVec2(p1p2, difVec2(&cndPnt, &p1)) > 0 &&
 				detFromVec2(p2p3, difVec2(&cndPnt, &p2)) > 0 &&
 				detFromVec2(p3p1, difVec2(&cndPnt, &p3)) > 0) {
-				drawPointColored(j, i, '#', color, fb);
+				drawPointColored(j, i, ch, color, fb);
 			}
 		}
 	}

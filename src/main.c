@@ -7,18 +7,19 @@
 #include "mesh.h"
 #include "model.h"
 #include "vec3.h"
+#include "vec4.h"
 
 #define FRAME_RATE 20
 #define WIDTH 120
 #define HEIGHT 60
 /*Remember to divide the height by 2 due to character height*/
 
-void renderFrame(framebuffer *fb, camera *camera, model *models, int modelsSize, renderMode mode);
+void renderFrame(framebuffer *fb, camera *camera, vec4 *lightDir, model *models, int modelsSize, renderMode mode);
 void generateTestCube(mesh *m);
 
 int main(int argc, char **argv) {
 	framebuffer fBuffer; int bufferWidth, bufferHeight;
-	camera camera; vec3 camPos, camRot;
+	camera camera; vec3 camPos, camRot; vec4 lightDir;
 	model *models;
 	int modelsSize = 0;
 	int time = 0;
@@ -37,14 +38,24 @@ int main(int argc, char **argv) {
 			case 2:
 				mode = MODE_SOLID;
 				break;
+			case 3:
+				mode = MODE_FLAT_CHAR;
+				break;
+			case 4:
+				mode = MODE_FLAT_COLOR;
+				break;
 		}
 		bufferWidth = WIDTH;
 		bufferHeight = HEIGHT;
 		
-		//newBuffer(&fBuffer, bufferWidth, bufferHeight);
+		/* CAMERA */
 		camPos.x = 0; camPos.y = 0; camPos.z = 0;
 		camRot.x = 0; camRot.y = 0; camRot.z = 0;
 		camera.pos = camPos; camera.rot = camRot;
+		
+		/* GLOBAL LIGHT (length must be 1) */
+		lightDir.x = 0; lightDir.y = 0; lightDir.z = 1; lightDir.w = 0;
+		
 		models = malloc(1 * sizeof(*models));
 		/* TEST CUBE */
 		mesh cubeMesh; generateTestCube(&cubeMesh);
@@ -62,10 +73,10 @@ int main(int argc, char **argv) {
 		
 		while(true) {
 			newBuffer(&fBuffer, bufferWidth, bufferHeight);
-			models[0].rotationVector.x += 0.1308;
+			models[0].rotationVector.x += 0.0981;
 			models[0].rotationVector.y += 0.1308;
 			models[0].rotationVector.z += 0.0654;
-			renderFrame(&fBuffer, &camera, models, modelsSize, mode);
+			renderFrame(&fBuffer, &camera, &lightDir, models, modelsSize, mode);
 			printBuffer(&fBuffer);
 			printf("\033[H");
 			usleep(1000000/FRAME_RATE);
@@ -76,12 +87,12 @@ int main(int argc, char **argv) {
 	return 0;
 }
 
-void renderFrame(framebuffer *fb, camera *camera, model *models, int modelsSize, renderMode mode) {
+void renderFrame(framebuffer *fb, camera *camera, vec4 *lightDir, model *models, int modelsSize, renderMode mode) {
 	double camMat[4][4];
 	getCameraMatrix(camera, &camMat[0][0]);
 	int i;
 	for (i = 0; i < modelsSize; i++) {
-		renderModel(fb, &camMat[0][0], &models[i], mode);
+		renderModel(fb, &camMat[0][0], &models[i], lightDir, mode);
 	}
 	return;
 }
