@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <termios.h>
 #include "pipeline.h"
 #include "framebuffer.h"
 #include "camera.h"
@@ -18,11 +19,14 @@ void renderFrame(framebuffer *fb, camera *camera, vec4 *lightDir, model *models,
 void generateTestCube(mesh *m);
 
 int main(int argc, char **argv) {
+	struct termios oldTerm;
+	struct termios newTerm;
+	char inCh;
 	framebuffer fBuffer; int bufferWidth, bufferHeight;
 	camera camera; vec3 camPos, camRot; vec4 lightDir;
 	model *models;
 	int modelsSize = 0;
-	int time = 0;
+	int time = 0, running = 1;
 	renderMode mode = MODE_VERTEX;
 	if (argc < 2) {
 		printf("Error, not enough arguments!\n");
@@ -45,6 +49,21 @@ int main(int argc, char **argv) {
 				mode = MODE_FLAT_COLOR;
 				break;
 		}
+		/* Terminal control termios configuration */
+		if (tcgetattr(STDIN_FILENO, &oldTerm) == -1) {
+			printf("tcgetattr error");
+			return 1;
+		}
+		newTerm = oldTerm;
+		/* newTerm configuration */
+		newTerm.c_lflag &= ~(ICANON | ECHO);
+		newTerm.c_cc[VMIN] = 0; /* Minimum amount of bytes before read() returns */
+		newTerm.c_cc[VTIME] = 0; /* Time before read() returns */
+		if (tcsetattr(STDIN_FILENO, TCSANOW, &newTerm) == -1) {
+			printf("tcsetattr error");
+			return 1;
+		}
+		
 		bufferWidth = WIDTH;
 		bufferHeight = HEIGHT;
 		
@@ -71,7 +90,15 @@ int main(int argc, char **argv) {
 		
 		printf("\033[2J\033[?25l"); /* clear and hide cursor */
 		
-		while(true) {
+		while(running) {
+			/* Terminal control */
+			if (read(STDIN_FILENO, &inCh, 1) == 1) {
+				if (inCh == 27) /* ESC key */
+					running = 0;
+				else
+					printf("%c", inCh);
+			}
+			/* Frame generation */
 			newBuffer(&fBuffer, bufferWidth, bufferHeight);
 			models[0].rotationVector.x += 0.0981;
 			models[0].rotationVector.y += 0.1308;
@@ -81,6 +108,11 @@ int main(int argc, char **argv) {
 			printf("\033[H");
 			usleep(1000000/FRAME_RATE);
 			time++;
+		}
+		
+		if (tcsetattr(STDIN_FILENO, TCSANOW, &oldTerm) == -1) {
+			printf("tcsetattr error");
+			return 1;
 		}
 		printf("\033[?25h"); /* show cursor */
 	}
