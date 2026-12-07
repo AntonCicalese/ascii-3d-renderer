@@ -23,7 +23,7 @@ int main(int argc, char **argv) {
 	struct termios newTerm;
 	char inCh;
 	framebuffer fBuffer; int bufferWidth, bufferHeight;
-	camera camera; vec3 camPos, camRot; vec4 lightDir;
+	camera camera; vec3 camPos, camRot; vec4 lightDir, camMov;
 	model *models;
 	int modelsSize = 0;
 	int time = 0, running = 1;
@@ -93,16 +93,50 @@ int main(int argc, char **argv) {
 		while(running) {
 			/* Terminal control */
 			if (read(STDIN_FILENO, &inCh, 1) == 1) {
-				if (inCh == 27) /* ESC key */
-					running = 0;
-				else
-					printf("%c", inCh);
+				switch (inCh) {
+					case 27: /* ESC key */
+						running = 0; break;
+					case 'w':
+						camMov.z = 0.1; camMov.x = 0;
+						camMov.y = 0; camMov.w = 0;
+						moveCameraLocal(&camera, camMov);
+						break;
+					case 'a':
+						camMov.z = 0; camMov.x = -0.1;
+						camMov.y = 0; camMov.w = 0;
+						moveCameraLocal(&camera, camMov);
+						break;
+					case 's':
+						camMov.z = -0.1; camMov.x = 0;
+						camMov.y = 0; camMov.w = 0;
+						moveCameraLocal(&camera, camMov);
+						break;
+					case 'd':
+						camMov.z = 0; camMov.x = 0.1;
+						camMov.y = 0; camMov.w = 0;
+						moveCameraLocal(&camera, camMov);
+						break;
+					case 'i':
+						camera.rot.x += 0.1;
+						break;
+					case 'j':
+						camera.rot.y -= 0.1;
+						break;
+					case 'k':
+						camera.rot.x -= 0.1;
+						break;
+					case 'l':
+						camera.rot.y += 0.1;
+						break;
+					default:
+						printf("%c", inCh);
+				}
 			}
 			/* Frame generation */
 			newBuffer(&fBuffer, bufferWidth, bufferHeight);
-			models[0].rotationVector.x += 0.0981;
-			models[0].rotationVector.y += 0.1308;
-			models[0].rotationVector.z += 0.0654;
+			//models[0].rotationVector.x += 0.0981;
+			//models[0].rotationVector.y += 0.1308;
+			//models[0].rotationVector.z += 0.0654;
 			renderFrame(&fBuffer, &camera, &lightDir, models, modelsSize, mode);
 			printBuffer(&fBuffer);
 			printf("\033[H");
@@ -114,17 +148,17 @@ int main(int argc, char **argv) {
 			printf("tcsetattr error");
 			return 1;
 		}
-		printf("\033[?25h"); /* show cursor */
+		printf("\033[2J\033[?25h"); /* clear and show cursor */
 	}
 	return 0;
 }
 
 void renderFrame(framebuffer *fb, camera *camera, vec4 *lightDir, model *models, int modelsSize, renderMode mode) {
-	double camMat[4][4];
-	getCameraMatrix(camera, &camMat[0][0]);
+	double viewMat[4][4];
+	getViewMatrix(camera, &viewMat[0][0]);
 	int i;
 	for (i = 0; i < modelsSize; i++) {
-		renderModel(fb, &camMat[0][0], &models[i], lightDir, mode);
+		renderModel(fb, &viewMat[0][0], &models[i], lightDir, mode);
 	}
 	return;
 }

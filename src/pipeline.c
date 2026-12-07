@@ -32,7 +32,7 @@ void drawPointColored(int x, int y, char ch, colorRGB color, framebuffer *fb);
 void drawTris(vec2 p1, vec2 p2, vec2 p3, char ch, colorRGB color, framebuffer *fb);
 void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight);
 
-void renderModel(framebuffer *fb, double *camMat, model *model, vec4 *lightDir, renderMode mode) {
+void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir, renderMode mode) {
 	const char ramp[11] = " .:-=+*#%@"; char ch;
 	const int rampLen = sizeof(ramp) - 1;
 	int i; colorRGB color;
@@ -59,7 +59,7 @@ void renderModel(framebuffer *fb, double *camMat, model *model, vec4 *lightDir, 
 	tempMat2[2][3] = tranVect.z;
 	
 	/* (World -> Camera coordinates) */
-	multiplyMatrix(camMat, &tempMat2[0][0], &transformMat[0][0]);
+	multiplyMatrix(viewMat, &tempMat2[0][0], &transformMat[0][0]);
 	for (i = 0; i < model->refMesh->vertexCount; i++) {
 		/* Model -> View */
 		vrtx3 = &(model->refMesh->vertices[i]);
@@ -76,7 +76,7 @@ void renderModel(framebuffer *fb, double *camMat, model *model, vec4 *lightDir, 
 			projVerts[i] = proj;
 		}
 	}
-	*lightDir = matrixByVector(camMat, lightDir);
+	*lightDir = matrixByVector(viewMat, lightDir);
 	switch (mode) {
 		case MODE_VERTEX:
 			for (i = 0; i < model->refMesh->vertexCount; i++)
