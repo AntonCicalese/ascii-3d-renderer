@@ -280,9 +280,9 @@ void drawTris(vec2 p1, vec2 p2, vec2 p3, char ch, colorRGB color, framebuffer *f
 	for (i = bbTopLeft.y; i <= bbBottomRight.y; i++) {
 		for (j = bbTopLeft.x; j <= bbBottomRight.x; j++) {
 			cndPnt.y = i; cndPnt.x = j;
-			if (detFromVec2(p1p2, difVec2(&cndPnt, &p1)) > 0 &&
-				detFromVec2(p2p3, difVec2(&cndPnt, &p2)) > 0 &&
-				detFromVec2(p3p1, difVec2(&cndPnt, &p3)) > 0) {
+			if (detFromVec2(p1p2, difVec2(&cndPnt, &p1)) >= 0 &&
+				detFromVec2(p2p3, difVec2(&cndPnt, &p2)) >= 0 &&
+				detFromVec2(p3p1, difVec2(&cndPnt, &p3)) >= 0) {
 				drawPointColored(j, i, ch, color, fb);
 			}
 		}
