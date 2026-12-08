@@ -2,7 +2,7 @@
 #include "colorRGB.h"
 
 typedef struct{
-	int idx1, idx2, idx3;
+	int idx[3];
 	colorRGB color;
 } tri;
 

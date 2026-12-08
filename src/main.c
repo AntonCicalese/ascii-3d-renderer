@@ -160,7 +160,7 @@ int main(int argc, char **argv) {
 			/* Frame generation */
 			newBuffer(&fBuffer, bufferWidth, bufferHeight);
 			//models[0].rotationVector.x += 0.0981;
-			models[0].rotationVector.y += 0.1308;
+			//models[0].rotationVector.y += 0.1308;
 			//models[0].rotationVector.z += 0.0654;
 			renderFrame(&fBuffer, &camera, &lightDir, models, modelsSize, mode);
 			printBuffer(&fBuffer);
@@ -237,9 +237,9 @@ void generateTestCube(mesh *m) {
     }
 
     for (i = 0; i < 12; i++) {
-        t[i].idx1 = faces[i].a;
-        t[i].idx2 = faces[i].b;
-        t[i].idx3 = faces[i].c;
+        t[i].idx[0] = faces[i].a;
+        t[i].idx[1] = faces[i].b;
+        t[i].idx[2] = faces[i].c;
         t[i].color = faces[i].color;
     }
 
