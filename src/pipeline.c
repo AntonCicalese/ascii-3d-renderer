@@ -26,20 +26,21 @@ typedef enum {
 } renderMode;
 
 char charFromRamp(const char *ramp, const int rampLen, double lightCoef);
+vec2 vec3to2(vec3 *v);
 vec3 vec4to3(vec4 *v);
-vec2 projectPoint(vec3 p, framebuffer *fb);
-void drawLine(vec2 p1, vec2 p2, framebuffer *fb);
-void drawPoint(int x, int y, char ch, framebuffer *fb);
-void drawPointColored(int x, int y, char ch, colorRGB color, framebuffer *fb);
-void drawTris(vec2 p1, vec2 p2, vec2 p3, char ch, colorRGB color, framebuffer *fb);
-void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight);
+vec3 projectPoint(vec3 p, framebuffer *fb);
+void drawLine(vec3 p1, vec3 p2, framebuffer *fb);
+void drawPoint(int x, int y, double depth, char ch, framebuffer *fb);
+void drawPointColored(int x, int y, double depth, char ch, colorRGB color, framebuffer *fb);
+void drawTris(vec3 p1, vec3 p2, vec3 p3, char ch, colorRGB color, framebuffer *fb);
+void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight, framebuffer *fb);
 vec3 findClipPoint(vec3 p1, vec3 p2, double planeZ);
 
 void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir, double ambLight, renderMode mode) {
 	colorRGB color; int i, j, inFrontVerts, *inFront;
 	vec3 rotVect, tranVect, normalVect, *prevVrtx, *nextVrtx, *vrtx3; vec4 vrtx4, lightRel;
 	double transformMat[4][4], tempMat1[4][4], tempMat2[4][4], lightCoef;
-	vec2 proj, prevProj, nextProj, *projVerts; vec3 *procVerts;
+	vec3 proj, prevProj, nextProj, *projVerts, *procVerts;
 	const char ramp[11] = " .:-=+*#%@"; char ch;
 	const int rampLen = sizeof(ramp) - 1;
 	inFront = malloc(model->refMesh->vertexCount * sizeof(*inFront));
@@ -81,14 +82,14 @@ void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir,
 			projVerts[i] = projectPoint(vec4to3(&vrtx4), fb);
 		} else {
 			inFront[i] = 0;
-			projVerts[i].x = 0; projVerts[i].y = 0;
+			projVerts[i].x = 0; projVerts[i].y = 0; projVerts[i].z = 0;
 		}
 	}
 	lightRel = matrixByVector(viewMat, lightDir);
 	switch (mode) {
 		case MODE_VERTEX:
 			for (i = 0; i < model->refMesh->vertexCount; i++)
-				drawPoint(projVerts[i].x, projVerts[i].y,  'X', fb);
+				drawPoint(projVerts[i].x, projVerts[i].y, 0, 'X', fb);
 			break;
 		case MODE_WIREFRAME:
 			drawLine(projVerts[0], projVerts[1], fb);
@@ -193,22 +194,29 @@ char charFromRamp(const char *ramp, const int rampLen, double lightCoef) {
 	return ramp[(int)round(lightCoef * (rampLen - 1))];
 }
 
+vec2 vec3to2(vec3 *v) {
+	vec2 out;
+	out.x = v->x; out.y = v->y;
+	return out;
+}
+
 vec3 vec4to3(vec4 *v) {
 	vec3 out;
 	out.x = v->x; out.y = v->y; out.z = v->z;
 	return out;
 }
 
-vec2 projectPoint(vec3 vrtx, framebuffer *fb) {
-	vec2 proj;
+vec3 projectPoint(vec3 vrtx, framebuffer *fb) {
+	vec3 proj;
 	proj.x = vrtx.x * PROJ_PLANE_Z / vrtx.z; proj.x++;
 	proj.y = vrtx.y * PROJ_PLANE_Z / vrtx.z; proj.y++;
 	proj.x = proj.x * fb->width / 2;
 	proj.y = proj.y * fb->height / 2;
+	proj.z = 1 / vrtx.z;
 	return proj;
 }
 
-void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
+void drawLine(vec3 p1, vec3 p2, framebuffer *fb) {
     double dx, dy, dmax, err;
     int i, j, sx, sy;
 	
@@ -234,7 +242,7 @@ void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
     while (abs(i) <= dmax) { /* i index moves on major direction */
         //printf("Line step: %d %d ", abs(i), j);
         if(dx > dy) { /* Horizontal */
-			drawPoint(round(p1.x + i), round(p1.y + j), '@', fb);
+			drawPoint(round(p1.x + i), round(p1.y + j), 0, '@', fb);
             err += 2*dy;
             if (err > dx) {
                 err -= 2*dx;
@@ -242,7 +250,7 @@ void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
             }
 			i += sx;
         } else { /* Vertical */
-			drawPoint(round(p1.x + j), round(p1.y + i), '@', fb);
+			drawPoint(round(p1.x + j), round(p1.y + i), 0, '@', fb);
             err += 2*dx;
             if (err > dy) {
                 err -= 2*dy;
@@ -255,46 +263,60 @@ void drawLine(vec2 p1, vec2 p2, framebuffer *fb) {
     return;
 }
 
-void drawPoint(int x, int y, char ch, framebuffer *fb) {
+void drawPoint(int x, int y, double depth, char ch, framebuffer *fb) {
 	if (x >= 0 && x < fb->width && y >= 0 && y < fb->height) {
-		int idx = y * (fb->width) + x; 
-		fb->buffer[idx].c = ch;
+		int idx = y * (fb->width) + x;
+		if (depth >= fb->depthBuffer[idx]) {
+			fb->depthBuffer[idx] = depth;
+			fb->buffer[idx].c = ch;
+		}
 	}
 	return;
 }
 
-void drawPointColored(int x, int y, char ch, colorRGB color, framebuffer *fb) {
+void drawPointColored(int x, int y, double depth, char ch, colorRGB color, framebuffer *fb) {
 	if (x >= 0 && x < fb->width && y >= 0 && y < fb->height) {
 		int idx = y * (fb->width) + x; 
-		fb->buffer[idx].c = ch;
-		fb->buffer[idx].r = color.r;
-		fb->buffer[idx].g = color.g;
-		fb->buffer[idx].b = color.b;
-	}
-}
-
-void drawTris(vec2 p1, vec2 p2, vec2 p3, char ch, colorRGB color, framebuffer *fb) {
-	vec2 bbTopLeft, bbBottomRight, cndPnt;
-	vec2 p1p2, p2p3, p3p1;
-	int i, j;
-	findBoundingBox(p1, p2, p3, &bbTopLeft, &bbBottomRight);
-	bbTopLeft.x = round(bbTopLeft.x); bbTopLeft.y = round(bbTopLeft.y);
-	bbBottomRight.x = round(bbBottomRight.x); bbBottomRight.y = round(bbBottomRight.y);
-	
-	p1p2 = difVec2(&p2, &p1); p2p3 = difVec2(&p3, &p2); p3p1 = difVec2(&p1, &p3);
-	for (i = bbTopLeft.y; i <= bbBottomRight.y; i++) {
-		for (j = bbTopLeft.x; j <= bbBottomRight.x; j++) {
-			cndPnt.y = i; cndPnt.x = j;
-			if (detFromVec2(p1p2, difVec2(&cndPnt, &p1)) >= 0 &&
-				detFromVec2(p2p3, difVec2(&cndPnt, &p2)) >= 0 &&
-				detFromVec2(p3p1, difVec2(&cndPnt, &p3)) >= 0) {
-				drawPointColored(j, i, ch, color, fb);
-			}
+		if (depth > fb->depthBuffer[idx]) {
+			fb->depthBuffer[idx] = depth;
+			fb->buffer[idx].c = ch;
+			fb->buffer[idx].r = color.r;
+			fb->buffer[idx].g = color.g;
+			fb->buffer[idx].b = color.b;
 		}
 	}
 }
 
-void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight) {
+void drawTris(vec3 p1, vec3 p2, vec3 p3, char ch, colorRGB color, framebuffer *fb) {
+	vec2 bbTopLeft, bbBottomRight, cndPnt;
+	vec2 p1p2, p2p3, p3p1, p1v2, p2v2, p3v2;
+	int i, j;
+	double det1, det2, det3, invZ, area;
+	p1v2 = vec3to2(&p1); p2v2 = vec3to2(&p2); p3v2 = vec3to2(&p3);
+	findBoundingBox(p1v2, p2v2, p3v2, &bbTopLeft, &bbBottomRight, fb);
+	bbTopLeft.x = round(bbTopLeft.x); bbTopLeft.y = round(bbTopLeft.y);
+	bbBottomRight.x = round(bbBottomRight.x); bbBottomRight.y = round(bbBottomRight.y);
+	
+	p1p2 = difVec2(&p2v2, &p1v2); p2p3 = difVec2(&p3v2, &p2v2); p3p1 = difVec2(&p1v2, &p3v2);
+	area = detFromVec2(p1p2, difVec2(&p3v2, &p1v2));
+	if (area != 0) {
+		for (i = bbTopLeft.y; i <= bbBottomRight.y; i++) {
+			for (j = bbTopLeft.x; j <= bbBottomRight.x; j++) {
+				cndPnt.y = i; cndPnt.x = j;
+				det1 = detFromVec2(p2p3, difVec2(&cndPnt, &p2v2));
+				det2 = detFromVec2(p3p1, difVec2(&cndPnt, &p3v2));
+				det3 = detFromVec2(p1p2, difVec2(&cndPnt, &p1v2));
+				if (det1 >= 0 && det2 >= 0 && det3 >= 0) {
+					invZ = (det1 * p1.z + det2 * p2.z + det3 * p3.z) / area;
+					drawPointColored(j, i, invZ, ch, color, fb);
+				}
+			}
+		}
+	}
+	return;
+}
+
+void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight, framebuffer *fb) {
 	bbBottomRight->x = p1.x;
 	bbTopLeft->x = p1.x;
 	if (p2.x > bbBottomRight->x)
@@ -305,6 +327,8 @@ void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomR
 		bbBottomRight->x = p3.x;
 	if (p3.x < bbTopLeft->x)
 		bbTopLeft->x = p3.x;
+	if (bbTopLeft->x < 0) bbTopLeft->x = 0;
+	if (bbBottomRight->x > fb->width - 1) bbBottomRight->x = fb->width - 1;
 	bbBottomRight->y = p1.y;
 	bbTopLeft->y = p1.y;
 	if (p2.y > bbBottomRight->y)
@@ -315,6 +339,8 @@ void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomR
 		bbBottomRight->y = p3.y;
 	if (p3.y < bbTopLeft->y)
 		bbTopLeft->y = p3.y;
+	if (bbTopLeft->y < 0) bbTopLeft->y = 0;
+	if (bbBottomRight->y > fb->height - 1) bbBottomRight->y = fb->height - 1;
 	return;
 }
 

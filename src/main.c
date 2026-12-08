@@ -26,13 +26,14 @@
 void renderFrame(framebuffer *fb, camera *camera, vec4 *lightDir, double ambLight, model *models, int modelsSize, renderMode mode);
 void updateCameraOrbitalPosition(camera *camera, vec3 camRot, double distance);
 void generateTestCube(mesh *m);
+void generateTestTorus(mesh *m);
 
 int main(int argc, char **argv) {
 	struct termios oldTerm;
 	struct termios newTerm;
 	char lastInCh = ' ', inCh;
 	framebuffer fBuffer; int bufferWidth, bufferHeight;
-	camera camera; vec3 camPos, camRot, orbitRot; vec4 lightDir, camTran;
+	camera camera; vec3 camPos, camRot, orbitRot, tVec, rVec; vec4 lightDir, camTran;
 	model *models;
 	int modelsSize = 0;
 	int time = 0, running = 1, freecamFlag = 0;
@@ -93,15 +94,24 @@ int main(int argc, char **argv) {
 		
 		models = malloc(1 * sizeof(*models));
 		/* TEST CUBE */
-		mesh cubeMesh; generateTestCube(&cubeMesh);
+		/*mesh cubeMesh; generateTestCube(&cubeMesh);
 		if(cubeMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
 		model cubeModel; cubeModel.refMesh = &cubeMesh;
-		vec3 tVec, rVec;
 		tVec.x=0; tVec.y=0; tVec.z=0;
 		rVec.x=0; rVec.y=0; rVec.z=0;
 		cubeModel.translationVector = tVec;
 		cubeModel.rotationVector = rVec;
 		models[0] = cubeModel;
+		modelsSize++;*/
+		/* TEST TORUS */
+		mesh torusMesh; generateTestTorus(&torusMesh);
+		if(torusMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
+		model torusModel; torusModel.refMesh = &torusMesh;
+		tVec.x=0; tVec.y=0; tVec.z=0;
+		rVec.x=0; rVec.y=0; rVec.z=0;
+		torusModel.translationVector = tVec;
+		torusModel.rotationVector = rVec;
+		models[0] = torusModel;
 		modelsSize++;
 		
 		printf("\033[2J\033[?25l"); /* clear and hide cursor */
@@ -216,6 +226,7 @@ int main(int argc, char **argv) {
 			//models[0].rotationVector.z += 0.0654;
 			renderFrame(&fBuffer, &camera, &lightDir, AMBIENT_LIGHT, models, modelsSize, mode);
 			printBuffer(&fBuffer);
+			deleteBuffer(&fBuffer);
 			printf("\033[H");
 			usleep(1000000/FRAME_RATE);
 			time++;
@@ -306,4 +317,72 @@ void generateTestCube(mesh *m) {
     m->vertexCount = 8;
     m->tris = t;
     m->triCount = 12;
+}
+
+#ifndef PI
+#define PI 3.14159265358979323846
+#endif
+
+#define TORUS_U 16  /* segments around the big circle */
+#define TORUS_V 8   /* segments around the tube */
+
+void generateTestTorus(mesh *m) {
+    const double R = 1.2;  /* distance from center to tube center */
+    const double r = 0.5;  /* tube radius */
+    static const colorRGB palette[2] = {{255, 140, 0}, {0, 200, 255}};
+
+    int i, j, n;
+    int vCount = TORUS_U * TORUS_V;
+    int tCount = TORUS_U * TORUS_V * 2;
+    double u, w, ring;
+    vec3 *v = malloc(vCount * sizeof(vec3));
+    tri *t = malloc(tCount * sizeof(tri));
+
+    if (v == NULL || t == NULL) {
+        free(v);
+        free(t);
+        m->vertices = NULL;
+        m->vertexCount = 0;
+        m->tris = NULL;
+        m->triCount = 0;
+        return;
+    }
+
+    /* vertex (i, j) is stored at index i * TORUS_V + j */
+    for (i = 0; i < TORUS_U; i++) {
+        u = 2 * PI * i / TORUS_U;
+        for (j = 0; j < TORUS_V; j++) {
+            w = 2 * PI * j / TORUS_V;
+            ring = R + r * cos(w);
+            v[i * TORUS_V + j].x = ring * cos(u);
+            v[i * TORUS_V + j].y = r * sin(w);
+            v[i * TORUS_V + j].z = ring * sin(u);
+        }
+    }
+
+    /* each grid cell becomes two triangles, indices wrap around */
+    n = 0;
+    for (i = 0; i < TORUS_U; i++) {
+        int i2 = (i + 1) % TORUS_U;
+        for (j = 0; j < TORUS_V; j++) {
+            int j2 = (j + 1) % TORUS_V;
+            int a = i  * TORUS_V + j;
+            int b = i2 * TORUS_V + j;
+            int c = i2 * TORUS_V + j2;
+            int d = i  * TORUS_V + j2;
+            colorRGB col = palette[(i + j) % 2];
+
+            t[n].idx[0] = a; t[n].idx[1] = b; t[n].idx[2] = d;
+            t[n].color = col;
+            n++;
+            t[n].idx[0] = b; t[n].idx[1] = c; t[n].idx[2] = d;
+            t[n].color = col;
+            n++;
+        }
+    }
+
+    m->vertices = v;
+    m->vertexCount = vCount;
+    m->tris = t;
+    m->triCount = tCount;
 }

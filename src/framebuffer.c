@@ -4,11 +4,12 @@
 
 typedef struct {
 	asciichar *buffer;
-	double *zBuffer;
+	double *depthBuffer;
 	int width, height;
 } framebuffer;
 
 void newBuffer(framebuffer *fb, int width, int height);
+void deleteBuffer(framebuffer *fb);
 void printBuffer(framebuffer *fb);
 void clearBuffer(framebuffer *fb);
 
@@ -16,8 +17,16 @@ void newBuffer(framebuffer *fb, int width, int height) {
 	fb->width = width;
 	fb->height = height;
 	fb->buffer = malloc(width * height * sizeof(*(fb->buffer)));
-	fb->zBuffer = malloc(width * height * sizeof(*(fb->zBuffer)));
+	if (fb->buffer == NULL) {printf("MEMORY ALLOCATION ERROR!\n"); return;}
+	fb->depthBuffer = malloc(width * height * sizeof(*(fb->depthBuffer)));
+	if (fb->depthBuffer == NULL) {free(fb->buffer); printf("MEMORY ALLOCATION ERROR!\n"); return;}
 	clearBuffer(fb);
+	return;
+}
+
+void deleteBuffer(framebuffer *fb) {
+	free(fb->buffer);
+	free(fb->depthBuffer);
 	return;
 }
 /* TO ADD
@@ -43,7 +52,7 @@ void clearBuffer(framebuffer *fb) {
 			fb->buffer[idx].r = 0;
 			fb->buffer[idx].g = 255;
 			fb->buffer[idx].b = 0;
-			fb->zBuffer[idx] = 0;
+			fb->depthBuffer[idx] = 0;
 		}
 	}
 	return;
