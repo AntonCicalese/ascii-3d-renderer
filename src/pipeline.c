@@ -35,7 +35,7 @@ void drawTris(vec2 p1, vec2 p2, vec2 p3, char ch, colorRGB color, framebuffer *f
 void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight);
 vec3 findClipPoint(vec3 p1, vec3 p2, double planeZ);
 
-void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir, renderMode mode) {
+void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir, double ambLight, renderMode mode) {
 	colorRGB color; int i, j, inFrontVerts, *inFront;
 	vec3 rotVect, tranVect, normalVect, *prevVrtx, *nextVrtx, *vrtx3; vec4 vrtx4, lightRel;
 	double transformMat[4][4], tempMat1[4][4], tempMat2[4][4], lightCoef;
@@ -154,6 +154,8 @@ void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir,
 				normalVect = normalizeVec3(crossVec3(difVec3(&procVerts[model->refMesh->tris[i].idx[1]], &procVerts[model->refMesh->tris[i].idx[0]]),
 					difVec3(&procVerts[model->refMesh->tris[i].idx[2]], &procVerts[model->refMesh->tris[i].idx[0]])));					
 				lightCoef = dotVec3(normalVect, vec4to3(&lightRel));
+				if (lightCoef < 0) lightCoef = 0;
+				lightCoef += ambLight;
 				ch = charFromRamp(&ramp[0], rampLen, lightCoef);
 				drawTris(projVerts[model->refMesh->tris[i].idx[0]],
 					projVerts[model->refMesh->tris[i].idx[1]],
@@ -164,8 +166,11 @@ void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir,
 		case MODE_FLAT_COLOR:
 			for (i = 0; i < model->refMesh->triCount; i++) {
 				normalVect = normalizeVec3(crossVec3(difVec3(&procVerts[model->refMesh->tris[i].idx[1]], &procVerts[model->refMesh->tris[i].idx[0]]),
-					difVec3(&procVerts[model->refMesh->tris[i].idx[2]], &procVerts[model->refMesh->tris[i].idx[0]])));
+					difVec3(&procVerts[model->refMesh->tris[i].idx[2]], &procVerts[model->refMesh->tris[i].idx[0]])));					
 				lightCoef = dotVec3(normalVect, vec4to3(&lightRel));
+				if (lightCoef < 0) lightCoef = 0;
+				lightCoef += ambLight;
+				if (lightCoef > 1) lightCoef = 1;
 				color.r = model->refMesh->tris[i].color.r*lightCoef;
 				color.g = model->refMesh->tris[i].color.g*lightCoef;
 				color.b = model->refMesh->tris[i].color.b*lightCoef;

@@ -15,6 +15,6 @@ typedef enum {
 } renderMode;
 
 vec3 vec4to3(vec4 *v);
-void renderModel(framebuffer *fb, double *camMat, model *model, vec4 *lightDir, renderMode mode);
+void renderModel(framebuffer *fb, double *camMat, model *model, vec4 *lightDir, double ambLight, renderMode mode);
 
 #endif
