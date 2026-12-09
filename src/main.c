@@ -15,6 +15,10 @@
 
 #define PI 3.14159265358979323846
 
+#define X_MODEL_ROT 0.0981
+#define Y_MODEL_ROT 0.0654
+#define Z_MODEL_ROT 0.0654
+
 #define ORBIT_CAM_DIST 4
 #define AMBIENT_LIGHT 0.1 /* Range from 0 to 1 */
 
@@ -30,6 +34,7 @@ void renderFrame(framebuffer *fb, camera *camera, vec4 *lightDir, double ambLigh
 void updateCameraOrbitalPosition(camera *camera, vec3 camRot, double distance);
 void generateTestCube(mesh *m);
 void generateTestTorus(mesh *m);
+void generateTestStar(mesh *m);
 
 int main(int argc, char **argv) {
 	struct termios oldTerm;
@@ -107,7 +112,7 @@ int main(int argc, char **argv) {
 		models[0] = cubeModel;
 		modelsSize++;*/
 		/* TEST TORUS */
-		mesh torusMesh; generateTestTorus(&torusMesh);
+		/*mesh torusMesh; generateTestTorus(&torusMesh);
 		if(torusMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
 		model torusModel; torusModel.refMesh = &torusMesh;
 		tVec.x=0; tVec.y=0; tVec.z=0;
@@ -115,6 +120,16 @@ int main(int argc, char **argv) {
 		torusModel.translationVector = tVec;
 		torusModel.rotationVector = rVec;
 		models[0] = torusModel;
+		modelsSize++;*/
+		/* TEST STAR */
+		mesh starMesh; generateTestStar(&starMesh);
+		if(starMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
+		model starModel; starModel.refMesh = &starMesh;
+		tVec.x=0; tVec.y=0; tVec.z=0;
+		rVec.x=0; rVec.y=0; rVec.z=0;
+		starModel.translationVector = tVec;
+		starModel.rotationVector = rVec;
+		models[0] = starModel;
 		modelsSize++;
 		
 		printf("\033[2J\033[?25l"); /* clear and hide cursor */
@@ -224,9 +239,9 @@ int main(int argc, char **argv) {
 			}
 			/* Frame generation */
 			newBuffer(&fBuffer, bufferWidth, bufferHeight);
-			models[0].rotationVector.x += 0.0981;
-			//models[0].rotationVector.y += 0.0654;
-			//models[0].rotationVector.z += 0.0654;
+			models[0].rotationVector.x += X_MODEL_ROT;
+			models[0].rotationVector.y += Y_MODEL_ROT;
+			models[0].rotationVector.z += Z_MODEL_ROT;
 			renderFrame(&fBuffer, &camera, &lightDir, AMBIENT_LIGHT, models, modelsSize, mode);
 			printBuffer(&fBuffer);
 			deleteBuffer(&fBuffer);
@@ -260,7 +275,9 @@ void updateCameraOrbitalPosition(camera *camera, vec3 orbitRot, double distance)
 	camera->pos.z = -cos(orbitRot.y) * cos(orbitRot.x) * distance;
 	return;
 }
-
+/*
+	TEST SHAPES
+*/
 void generateTestCube(mesh *m) {
     static const double verts[8][3] = {
         {-1, -1, -1},  /* 0 */
@@ -381,4 +398,104 @@ void generateTestTorus(mesh *m) {
     m->vertexCount = vCount;
     m->tris = t;
     m->triCount = tCount;
+}
+
+void generateTestStar(mesh *m) {
+    const double t = 1.6180339887498949;   /* golden ratio */
+    const double baseRadius = 1.0;         /* the inner body */
+    const double spikeRadius = 2.2;        /* tip distance from the center */
+
+    static const double base[12][3] = {
+        {-1,  t,  0}, { 1,  t,  0}, {-1, -t,  0}, { 1, -t,  0},
+        { 0, -1,  t}, { 0,  1,  t}, { 0, -1, -t}, { 0,  1, -t},
+        { t,  0, -1}, { t,  0,  1}, {-t,  0, -1}, {-t,  0,  1}
+    };
+
+    static const int faces[20][3] = {
+        {0, 11, 5}, {0, 5, 1},  {0, 1, 7},  {0, 7, 10}, {0, 10, 11},
+        {1, 5, 9},  {5, 11, 4}, {11, 10, 2}, {10, 7, 6}, {7, 1, 8},
+        {3, 9, 4},  {3, 4, 2},  {3, 2, 6},  {3, 6, 8},  {3, 8, 9},
+        {4, 9, 5},  {2, 4, 11}, {6, 2, 10}, {8, 6, 7},  {9, 8, 1}
+    };
+
+    static const colorRGB palette[6] = {
+        {255,  60,  60}, {255, 160,   0}, {240, 230,  40},
+        { 60, 220,  90}, { 60, 160, 255}, {200,  90, 255}
+    };
+
+    int i, k, n, a, b, tmp;
+    double len, cx, cy, cz, e1x, e1y, e1z, e2x, e2y, e2z, nx, ny, nz;
+    vec3 *v = malloc(32 * sizeof(vec3));
+    tri *tr = malloc(60 * sizeof(tri));
+
+    if (v == NULL || tr == NULL) {
+        free(v);
+        free(tr);
+        m->vertices = NULL;
+        m->vertexCount = 0;
+        m->tris = NULL;
+        m->triCount = 0;
+        return;
+    }
+
+    /* vertices 0..11: the inner icosahedron */
+    for (i = 0; i < 12; i++) {
+        len = sqrt(base[i][0] * base[i][0] + base[i][1] * base[i][1] + base[i][2] * base[i][2]);
+        v[i].x = base[i][0] / len * baseRadius;
+        v[i].y = base[i][1] / len * baseRadius;
+        v[i].z = base[i][2] / len * baseRadius;
+    }
+
+    /* vertices 12..31: one spike tip per face, pushed out along the face centroid */
+    for (i = 0; i < 20; i++) {
+        cx = v[faces[i][0]].x + v[faces[i][1]].x + v[faces[i][2]].x;
+        cy = v[faces[i][0]].y + v[faces[i][1]].y + v[faces[i][2]].y;
+        cz = v[faces[i][0]].z + v[faces[i][1]].z + v[faces[i][2]].z;
+        len = sqrt(cx * cx + cy * cy + cz * cz);
+        v[12 + i].x = cx / len * spikeRadius;
+        v[12 + i].y = cy / len * spikeRadius;
+        v[12 + i].z = cz / len * spikeRadius;
+    }
+
+    /* each face becomes 3 triangles that meet at its tip */
+    n = 0;
+    for (i = 0; i < 20; i++) {
+        for (k = 0; k < 3; k++) {
+            a = faces[i][k];
+            b = faces[i][(k + 1) % 3];
+            tr[n].idx[0] = a;
+            tr[n].idx[1] = b;
+            tr[n].idx[2] = 12 + i;
+            tr[n].color = palette[i % 6];
+            n++;
+        }
+    }
+
+    /* enforce the cube's winding: cross(e1, e2) must point INWARD.
+       The star is centered on the origin, so the triangle centroid points
+       outward. If the normal agrees with it, swap two indices. */
+    for (i = 0; i < 60; i++) {
+        e1x = v[tr[i].idx[1]].x - v[tr[i].idx[0]].x;
+        e1y = v[tr[i].idx[1]].y - v[tr[i].idx[0]].y;
+        e1z = v[tr[i].idx[1]].z - v[tr[i].idx[0]].z;
+        e2x = v[tr[i].idx[2]].x - v[tr[i].idx[0]].x;
+        e2y = v[tr[i].idx[2]].y - v[tr[i].idx[0]].y;
+        e2z = v[tr[i].idx[2]].z - v[tr[i].idx[0]].z;
+        nx = e1y * e2z - e1z * e2y;
+        ny = e1z * e2x - e1x * e2z;
+        nz = e1x * e2y - e1y * e2x;
+        cx = v[tr[i].idx[0]].x + v[tr[i].idx[1]].x + v[tr[i].idx[2]].x;
+        cy = v[tr[i].idx[0]].y + v[tr[i].idx[1]].y + v[tr[i].idx[2]].y;
+        cz = v[tr[i].idx[0]].z + v[tr[i].idx[1]].z + v[tr[i].idx[2]].z;
+        if (nx * cx + ny * cy + nz * cz > 0) {
+            tmp = tr[i].idx[1];
+            tr[i].idx[1] = tr[i].idx[2];
+            tr[i].idx[2] = tmp;
+        }
+    }
+
+    m->vertices = v;
+    m->vertexCount = 32;
+    m->tris = tr;
+    m->triCount = 60;
 }
