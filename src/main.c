@@ -16,12 +16,15 @@
 #define PI 3.14159265358979323846
 
 #define ORBIT_CAM_DIST 4
-#define AMBIENT_LIGHT 0.1 // Range from 0 to 1
+#define AMBIENT_LIGHT 0.1 /* Range from 0 to 1 */
 
 #define FRAME_RATE 30
 #define WIDTH 120
 #define HEIGHT 60
 /*Remember to divide the height by 2 due to character height*/
+
+#define TORUS_U 16  /* segments around the big circle */
+#define TORUS_V 8   /* segments around the tube */
 
 void renderFrame(framebuffer *fb, camera *camera, vec4 *lightDir, double ambLight, model *models, int modelsSize, renderMode mode);
 void updateCameraOrbitalPosition(camera *camera, vec3 camRot, double distance);
@@ -318,13 +321,6 @@ void generateTestCube(mesh *m) {
     m->tris = t;
     m->triCount = 12;
 }
-
-#ifndef PI
-#define PI 3.14159265358979323846
-#endif
-
-#define TORUS_U 16  /* segments around the big circle */
-#define TORUS_V 8   /* segments around the tube */
 
 void generateTestTorus(mesh *m) {
     const double R = 1.2;  /* distance from center to tube center */

@@ -8,6 +8,7 @@
 #include "mat4.h"
 #include "framebuffer.h"
 #include "camera.h"
+#include "mesh.h"
 #include "model.h"
 #include "colorRGB.h"
 
@@ -32,15 +33,15 @@ vec3 projectPoint(vec3 p, framebuffer *fb);
 void drawLine(vec3 p1, vec3 p2, framebuffer *fb);
 void drawPoint(int x, int y, double depth, char ch, framebuffer *fb);
 void drawPointColored(int x, int y, double depth, char ch, colorRGB color, framebuffer *fb);
-void drawTris(vec3 p1, vec3 p2, vec3 p3, char ch, colorRGB color, framebuffer *fb);
+void drawTri(vec3 p1, vec3 p2, vec3 p3, char ch, colorRGB color, framebuffer *fb);
+void drawClippedTri(tri *tr, int *inFront, vec3 *procVerts, vec3 *projVerts, char ch, colorRGB color, framebuffer *fb);
 void findBoundingBox(vec2 p1, vec2 p2, vec2 p3, vec2 *bbTopLeft, vec2 *bbBottomRight, framebuffer *fb);
 vec3 findClipPoint(vec3 p1, vec3 p2, double planeZ);
 
 void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir, double ambLight, renderMode mode) {
-	colorRGB color; int i, j, inFrontVerts, *inFront;
-	vec3 rotVect, tranVect, normalVect, *prevVrtx, *nextVrtx, *vrtx3; vec4 vrtx4, lightRel;
+	colorRGB color; int i, *inFront;
+	vec3 rotVect, tranVect, normalVect, *vrtx3, *projVerts, *procVerts; vec4 vrtx4, lightRel;
 	double transformMat[4][4], tempMat1[4][4], tempMat2[4][4], lightCoef;
-	vec3 proj, prevProj, nextProj, *projVerts, *procVerts;
 	const char ramp[11] = " .:-=+*#%@"; char ch;
 	const int rampLen = sizeof(ramp) - 1;
 	inFront = malloc(model->refMesh->vertexCount * sizeof(*inFront));
@@ -107,47 +108,7 @@ void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir,
 			break;
 		case MODE_SOLID:
 			for (i = 0; i < model->refMesh->triCount; i++) {
-				prevVrtx = NULL; vrtx3 = NULL; nextVrtx = NULL;
-				inFrontVerts = inFront[model->refMesh->tris[i].idx[0]] +
-					inFront[model->refMesh->tris[i].idx[1]] +
-					inFront[model->refMesh->tris[i].idx[2]];
-				switch (inFrontVerts) {
-					case 1:
-						for (j = 0; j < 3; j++) {
-							if (inFront[model->refMesh->tris[i].idx[j]] == 1) {
-								prevVrtx = &procVerts[model->refMesh->tris[i].idx[(j+2)%3]];
-								vrtx3 = &procVerts[model->refMesh->tris[i].idx[j]];
-								proj = projVerts[model->refMesh->tris[i].idx[j]];
-								nextVrtx = &procVerts[model->refMesh->tris[i].idx[(j+1)%3]];
-							}
-						}
-						drawTris(projectPoint(findClipPoint(*vrtx3, *prevVrtx, NEAR_PLANE_Z), fb),
-							proj, projectPoint(findClipPoint(*vrtx3, *nextVrtx, NEAR_PLANE_Z), fb),
-							DEFAULT_CHAR, model->refMesh->tris[i].color, fb);
-						break;
-					case 2:
-						for (j = 0; j < 3; j++) {
-							if (inFront[model->refMesh->tris[i].idx[j]] == 0) {
-								prevVrtx = &procVerts[model->refMesh->tris[i].idx[(j+2)%3]];
-								prevProj = projVerts[model->refMesh->tris[i].idx[(j+2)%3]];
-								vrtx3 = &procVerts[model->refMesh->tris[i].idx[j]];
-								nextVrtx = &procVerts[model->refMesh->tris[i].idx[(j+1)%3]];
-								nextProj = projVerts[model->refMesh->tris[i].idx[(j+1)%3]];
-							}
-						}
-						proj = projectPoint(findClipPoint(*nextVrtx, *vrtx3, NEAR_PLANE_Z), fb);
-						drawTris(proj, nextProj, prevProj, DEFAULT_CHAR, model->refMesh->tris[i].color, fb);
-						
-						drawTris(prevProj, projectPoint(findClipPoint(*prevVrtx, *vrtx3, NEAR_PLANE_Z), fb),
-							proj, DEFAULT_CHAR, model->refMesh->tris[i].color, fb);
-						break;
-					case 3:
-						drawTris(projVerts[model->refMesh->tris[i].idx[0]],
-							projVerts[model->refMesh->tris[i].idx[1]],
-							projVerts[model->refMesh->tris[i].idx[2]], 
-							DEFAULT_CHAR, model->refMesh->tris[i].color, fb);
-						break;
-				}
+				drawClippedTri(&(model->refMesh->tris[i]), inFront, procVerts, projVerts, DEFAULT_CHAR, model->refMesh->tris[i].color, fb);
 			}
 			break;
 		case MODE_FLAT_CHAR:
@@ -158,10 +119,7 @@ void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir,
 				if (lightCoef < 0) lightCoef = 0;
 				lightCoef += ambLight;
 				ch = charFromRamp(&ramp[0], rampLen, lightCoef);
-				drawTris(projVerts[model->refMesh->tris[i].idx[0]],
-					projVerts[model->refMesh->tris[i].idx[1]],
-					projVerts[model->refMesh->tris[i].idx[2]], 
-					ch, model->refMesh->tris[i].color, fb);
+				drawClippedTri(&(model->refMesh->tris[i]), inFront, procVerts, projVerts, ch, model->refMesh->tris[i].color, fb);
 			}
 			break;
 		case MODE_FLAT_COLOR:
@@ -175,10 +133,7 @@ void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir,
 				color.r = model->refMesh->tris[i].color.r*lightCoef;
 				color.g = model->refMesh->tris[i].color.g*lightCoef;
 				color.b = model->refMesh->tris[i].color.b*lightCoef;
-				drawTris(projVerts[model->refMesh->tris[i].idx[0]],
-					projVerts[model->refMesh->tris[i].idx[1]],
-					projVerts[model->refMesh->tris[i].idx[2]], 
-					DEFAULT_CHAR, color, fb);
+				drawClippedTri(&(model->refMesh->tris[i]), inFront, procVerts, projVerts, DEFAULT_CHAR, color, fb);
 			}
 			break;
 	}
@@ -287,7 +242,7 @@ void drawPointColored(int x, int y, double depth, char ch, colorRGB color, frame
 	}
 }
 
-void drawTris(vec3 p1, vec3 p2, vec3 p3, char ch, colorRGB color, framebuffer *fb) {
+void drawTri(vec3 p1, vec3 p2, vec3 p3, char ch, colorRGB color, framebuffer *fb) {
 	vec2 bbTopLeft, bbBottomRight, cndPnt;
 	vec2 p1p2, p2p3, p3p1, p1v2, p2v2, p3v2;
 	int i, j;
@@ -312,6 +267,49 @@ void drawTris(vec3 p1, vec3 p2, vec3 p3, char ch, colorRGB color, framebuffer *f
 				}
 			}
 		}
+	}
+	return;
+}
+
+void drawClippedTri(tri *tr, int *inFront, vec3 *procVerts, vec3 *projVerts, char ch, colorRGB color, framebuffer *fb) {
+	vec3 *vrtx, prevProj, proj, nextProj, *prevVrtx, *nextVrtx;
+	int inFrontVerts, i;
+	prevVrtx = NULL; vrtx = NULL; nextVrtx = NULL;
+	inFrontVerts = inFront[tr->idx[0]] + inFront[tr->idx[1]] + inFront[tr->idx[2]];
+	switch (inFrontVerts) {
+		case 1:
+			for (i = 0; i < 3; i++) {
+				if (inFront[tr->idx[i]] == 1) {
+					prevVrtx = &procVerts[tr->idx[(i+2)%3]];
+					vrtx = &procVerts[tr->idx[i]];
+					proj = projVerts[tr->idx[i]];
+					nextVrtx = &procVerts[tr->idx[(i+1)%3]];
+				}
+			}
+			drawTri(projectPoint(findClipPoint(*vrtx, *prevVrtx, NEAR_PLANE_Z), fb),
+				proj, projectPoint(findClipPoint(*vrtx, *nextVrtx, NEAR_PLANE_Z), fb),
+				ch, color, fb);
+			break;
+		case 2:
+			for (i = 0; i < 3; i++) {
+				if (inFront[tr->idx[i]] == 0) {
+					prevVrtx = &procVerts[tr->idx[(i+2)%3]];
+					prevProj = projVerts[tr->idx[(i+2)%3]];
+					vrtx = &procVerts[tr->idx[i]];
+					nextVrtx = &procVerts[tr->idx[(i+1)%3]];
+					nextProj = projVerts[tr->idx[(i+1)%3]];
+				}
+			}
+			proj = projectPoint(findClipPoint(*nextVrtx, *vrtx, NEAR_PLANE_Z), fb);
+			
+			drawTri(proj, nextProj, prevProj, ch, color, fb);
+			drawTri(prevProj, projectPoint(findClipPoint(*prevVrtx, *vrtx, NEAR_PLANE_Z), fb),
+				proj, ch, color, fb);
+			break;
+		case 3:
+			drawTri(projVerts[tr->idx[0]], projVerts[tr->idx[1]],
+				projVerts[tr->idx[2]], ch, color, fb);
+			break;
 	}
 	return;
 }
