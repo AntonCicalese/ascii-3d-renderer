@@ -80,40 +80,24 @@ int main(int argc, char **argv) {
 		}
 		
 		models = malloc(1 * sizeof(*models));
-		if (strcmp(argv[1], "cube") == 0) {
-			/* TEST CUBE */
-			mesh cubeMesh; generateTestCube(&cubeMesh);
-			if(cubeMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
-			model cubeModel; cubeModel.refMesh = &cubeMesh;
-			tVec.x=0; tVec.y=0; tVec.z=0;
-			rVec.x=0; rVec.y=0; rVec.z=0;
-			cubeModel.translationVector = tVec;
-			cubeModel.rotationVector = rVec;
-			models[0] = cubeModel;
-			modelsSize++;
-		} else if (strcmp(argv[1], "torus") == 0) {
-			/* TEST TORUS */
-			mesh torusMesh; generateTestTorus(&torusMesh);
-			if(torusMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
-			model torusModel; torusModel.refMesh = &torusMesh;
-			tVec.x=0; tVec.y=0; tVec.z=0;
-			rVec.x=0; rVec.y=0; rVec.z=0;
-			torusModel.translationVector = tVec;
-			torusModel.rotationVector = rVec;
-			models[0] = torusModel;
-			modelsSize++;
-		} else if (strcmp(argv[1], "star") == 0) {
-			/* TEST STAR */
-			mesh starMesh; generateTestStar(&starMesh);
-			if(starMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
-			model starModel; starModel.refMesh = &starMesh;
-			tVec.x=0; tVec.y=0; tVec.z=0;
-			rVec.x=0; rVec.y=0; rVec.z=0;
-			starModel.translationVector = tVec;
-			starModel.rotationVector = rVec;
-			models[0] = starModel;
-			modelsSize++;
-		}
+		
+		/* Model selection */
+		mesh testMesh; 
+		if (strcmp(argv[1], "cube") == 0)
+			generateTestCube(&testMesh);
+		else if (strcmp(argv[1], "torus") == 0)
+			generateTestTorus(&testMesh);
+		else if (strcmp(argv[1], "star") == 0)
+			generateTestStar(&testMesh);		
+		
+		if (testMesh.triCount == 0) {printf("Error generating cube mesh!\n"); return 1;}
+		model testModel; testModel.refMesh = &testMesh;
+		tVec.x=0; tVec.y=0; tVec.z=0;
+		rVec.x=0; rVec.y=0; rVec.z=0;
+		testModel.translationVector = tVec;
+		testModel.rotationVector = rVec;
+		models[0] = testModel;
+		modelsSize++;
 		if (modelsSize == 0) {
 			printf("Invalid model!\n");
 			free(models);
@@ -180,8 +164,8 @@ int main(int argc, char **argv) {
 						moveCameraLocal(&camera, camTran);
 						break;
 					case 'd':
-						camTran.x = 0; camTran.y = 0;
-						camTran.z = 0.1; camTran.w = 0;
+						camTran.x = 0.1; camTran.y = 0;
+						camTran.z = 0; camTran.w = 0;
 						moveCameraLocal(&camera, camTran);
 						break;
 					case 'q':
@@ -219,7 +203,7 @@ int main(int argc, char **argv) {
 						rotateCameraLocal(&camera, camRot);
 						break;
 					default:
-						printf("%c", inCh);
+						//printf("Not recognized character: %c", inCh);
 				}
 			else {
 				switch (lastInCh) {
