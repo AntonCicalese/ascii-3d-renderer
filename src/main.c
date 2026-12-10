@@ -46,11 +46,12 @@ int main(int argc, char **argv) {
 	int modelsSize = 0, time = 0, running = 1, freecamFlag = 0;
 	double xModelRot = X_MODEL_ROT, yModelRot = Y_MODEL_ROT, zModelRot = Z_MODEL_ROT;
 	renderMode mode = MODE_VERTEX;
-	if (argc != 3 && argc != 6) {
+	if (argc != 4 && argc != 7) {
 		printf("Error, not enough arguments!\n");
 	} else {
+		
 		/* Argument read*/
-		switch (argv[1][0]-'0') {
+		switch (argv[2][0]-'0') {
 			case 0:
 				mode = MODE_VERTEX;
 				break;
@@ -67,19 +68,62 @@ int main(int argc, char **argv) {
 				mode = MODE_FLAT_COLOR;
 				break;
 		}
-		if (strcmp(argv[2], "--freecam") == 0) {
+		if (strcmp(argv[3], "--freecam") == 0) {
 			freecamFlag = 1;
-		} else if (strcmp(argv[2], "--orbit") == 0) {
+		} else if (strcmp(argv[3], "--orbit") == 0) {
 			freecamFlag = 0;
 		}
-		if (argc == 6) {
-			xModelRot = atof(argv[3]);
-			yModelRot = atof(argv[4]);
-			zModelRot = atof(argv[5]);
+		if (argc == 7) {
+			xModelRot = atof(argv[4]);
+			yModelRot = atof(argv[5]);
+			zModelRot = atof(argv[6]);
 		}
+		
+		models = malloc(1 * sizeof(*models));
+		if (strcmp(argv[1], "cube") == 0) {
+			/* TEST CUBE */
+			mesh cubeMesh; generateTestCube(&cubeMesh);
+			if(cubeMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
+			model cubeModel; cubeModel.refMesh = &cubeMesh;
+			tVec.x=0; tVec.y=0; tVec.z=0;
+			rVec.x=0; rVec.y=0; rVec.z=0;
+			cubeModel.translationVector = tVec;
+			cubeModel.rotationVector = rVec;
+			models[0] = cubeModel;
+			modelsSize++;
+		} else if (strcmp(argv[1], "torus") == 0) {
+			/* TEST TORUS */
+			mesh torusMesh; generateTestTorus(&torusMesh);
+			if(torusMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
+			model torusModel; torusModel.refMesh = &torusMesh;
+			tVec.x=0; tVec.y=0; tVec.z=0;
+			rVec.x=0; rVec.y=0; rVec.z=0;
+			torusModel.translationVector = tVec;
+			torusModel.rotationVector = rVec;
+			models[0] = torusModel;
+			modelsSize++;
+		} else if (strcmp(argv[1], "star") == 0) {
+			/* TEST STAR */
+			mesh starMesh; generateTestStar(&starMesh);
+			if(starMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
+			model starModel; starModel.refMesh = &starMesh;
+			tVec.x=0; tVec.y=0; tVec.z=0;
+			rVec.x=0; rVec.y=0; rVec.z=0;
+			starModel.translationVector = tVec;
+			starModel.rotationVector = rVec;
+			models[0] = starModel;
+			modelsSize++;
+		}
+		if (modelsSize == 0) {
+			printf("Invalid model!\n");
+			free(models);
+			return 1;
+		}
+		
 		/* Terminal control termios configuration */
 		if (tcgetattr(STDIN_FILENO, &oldTerm) == -1) {
 			printf("tcgetattr error");
+			free(models);
 			return 1;
 		}
 		newTerm = oldTerm;
@@ -89,6 +133,7 @@ int main(int argc, char **argv) {
 		newTerm.c_cc[VTIME] = 0; /* Time before read() returns */
 		if (tcsetattr(STDIN_FILENO, TCSANOW, &newTerm) == -1) {
 			printf("tcsetattr error");
+			free(models);
 			return 1;
 		}
 		
@@ -104,38 +149,6 @@ int main(int argc, char **argv) {
 		
 		/* GLOBAL LIGHT (length must be 1) */
 		lightDir.x = 0; lightDir.y = 0; lightDir.z = 1; lightDir.w = 0;
-		
-		models = malloc(1 * sizeof(*models));
-		/* TEST CUBE */
-		/*mesh cubeMesh; generateTestCube(&cubeMesh);
-		if(cubeMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
-		model cubeModel; cubeModel.refMesh = &cubeMesh;
-		tVec.x=0; tVec.y=0; tVec.z=0;
-		rVec.x=0; rVec.y=0; rVec.z=0;
-		cubeModel.translationVector = tVec;
-		cubeModel.rotationVector = rVec;
-		models[0] = cubeModel;
-		modelsSize++;*/
-		/* TEST TORUS */
-		mesh torusMesh; generateTestTorus(&torusMesh);
-		if(torusMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
-		model torusModel; torusModel.refMesh = &torusMesh;
-		tVec.x=0; tVec.y=0; tVec.z=0;
-		rVec.x=0; rVec.y=0; rVec.z=0;
-		torusModel.translationVector = tVec;
-		torusModel.rotationVector = rVec;
-		models[0] = torusModel;
-		modelsSize++;
-		/* TEST STAR */
-		/*mesh starMesh; generateTestStar(&starMesh);
-		if(starMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
-		model starModel; starModel.refMesh = &starMesh;
-		tVec.x=0; tVec.y=0; tVec.z=0;
-		rVec.x=0; rVec.y=0; rVec.z=0;
-		starModel.translationVector = tVec;
-		starModel.rotationVector = rVec;
-		models[0] = starModel;
-		modelsSize++;*/
 		
 		printf("\033[2J\033[?25l"); /* clear and hide cursor */
 		orbitRot.x = 0; orbitRot.y = 0; orbitRot.z = 0;
@@ -257,8 +270,10 @@ int main(int argc, char **argv) {
 		
 		if (tcsetattr(STDIN_FILENO, TCSANOW, &oldTerm) == -1) {
 			printf("tcsetattr error");
+			free(models);
 			return 1;
 		}
+		free(models);
 		printf("\033[2J\033[?25h"); /* clear and show cursor */
 	}
 	return 0;
