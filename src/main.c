@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
 		models[0] = cubeModel;
 		modelsSize++;*/
 		/* TEST TORUS */
-		/*mesh torusMesh; generateTestTorus(&torusMesh);
+		mesh torusMesh; generateTestTorus(&torusMesh);
 		if(torusMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
 		model torusModel; torusModel.refMesh = &torusMesh;
 		tVec.x=0; tVec.y=0; tVec.z=0;
@@ -125,9 +125,9 @@ int main(int argc, char **argv) {
 		torusModel.translationVector = tVec;
 		torusModel.rotationVector = rVec;
 		models[0] = torusModel;
-		modelsSize++;*/
+		modelsSize++;
 		/* TEST STAR */
-		mesh starMesh; generateTestStar(&starMesh);
+		/*mesh starMesh; generateTestStar(&starMesh);
 		if(starMesh.triCount == 0){printf("Error generating cube mesh!\n"); return 1;}
 		model starModel; starModel.refMesh = &starMesh;
 		tVec.x=0; tVec.y=0; tVec.z=0;
@@ -135,7 +135,7 @@ int main(int argc, char **argv) {
 		starModel.translationVector = tVec;
 		starModel.rotationVector = rVec;
 		models[0] = starModel;
-		modelsSize++;
+		modelsSize++;*/
 		
 		printf("\033[2J\033[?25l"); /* clear and hide cursor */
 		orbitRot.x = 0; orbitRot.y = 0; orbitRot.z = 0;
@@ -167,18 +167,18 @@ int main(int argc, char **argv) {
 						moveCameraLocal(&camera, camTran);
 						break;
 					case 'd':
-						camTran.x = 0.1; camTran.y = 0;
-						camTran.y = 0; camTran.w = 0;
+						camTran.x = 0; camTran.y = 0;
+						camTran.z = 0.1; camTran.w = 0;
 						moveCameraLocal(&camera, camTran);
 						break;
 					case 'q':
-						camTran.x = 0; camTran.y = 0;
-						camTran.y = 0.1; camTran.w = 0;
+						camTran.x = 0; camTran.y = 0.1;
+						camTran.z = 0; camTran.w = 0;
 						moveCameraLocal(&camera, camTran);
 						break;
 					case 'e':
-						camTran.x = 0; camTran.y = 0;
-						camTran.y = -0.1; camTran.w = 0;
+						camTran.x = 0; camTran.y = -0.1;
+						camTran.z = 0; camTran.w = 0;
 						moveCameraLocal(&camera, camTran);
 						break;
 					case 'i':

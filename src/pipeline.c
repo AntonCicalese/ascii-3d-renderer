@@ -93,18 +93,14 @@ void renderModel(framebuffer *fb, double *viewMat, model *model, vec4 *lightDir,
 				drawPoint(projVerts[i].x, projVerts[i].y, 0, 'X', fb);
 			break;
 		case MODE_WIREFRAME:
-			drawLine(projVerts[0], projVerts[1], fb);
-			drawLine(projVerts[0], projVerts[2], fb);
-			drawLine(projVerts[2], projVerts[3], fb);
-			drawLine(projVerts[3], projVerts[1], fb);
-			drawLine(projVerts[4], projVerts[5], fb);
-			drawLine(projVerts[4], projVerts[6], fb);
-			drawLine(projVerts[6], projVerts[7], fb);
-			drawLine(projVerts[5], projVerts[7], fb);
-			drawLine(projVerts[0], projVerts[4], fb);
-			drawLine(projVerts[1], projVerts[5], fb);
-			drawLine(projVerts[2], projVerts[6], fb);
-			drawLine(projVerts[3], projVerts[7], fb);
+			for (i = 0; i < model->refMesh->triCount; i++) {
+				drawLine(projVerts[model->refMesh->tris[i].idx[0]], 
+					projVerts[model->refMesh->tris[i].idx[1]], fb);
+				drawLine(projVerts[model->refMesh->tris[i].idx[1]], 
+					projVerts[model->refMesh->tris[i].idx[2]], fb);
+				drawLine(projVerts[model->refMesh->tris[i].idx[0]], 
+					projVerts[model->refMesh->tris[i].idx[2]], fb);
+			}
 			break;
 		case MODE_SOLID:
 			for (i = 0; i < model->refMesh->triCount; i++) {
