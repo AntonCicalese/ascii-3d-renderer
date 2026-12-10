@@ -15,9 +15,9 @@
 
 #define PI 3.14159265358979323846
 
-#define X_MODEL_ROT 0.0981
-#define Y_MODEL_ROT 0.0654
-#define Z_MODEL_ROT 0.0654
+#define X_MODEL_ROT 0//.03
+#define Y_MODEL_ROT 0//.0654
+#define Z_MODEL_ROT 0//.0654
 
 #define ORBIT_CAM_DIST 4
 #define AMBIENT_LIGHT 0.1 /* Range from 0 to 1 */
@@ -43,10 +43,10 @@ int main(int argc, char **argv) {
 	framebuffer fBuffer; int bufferWidth, bufferHeight;
 	camera camera; vec3 camPos, camRot, orbitRot, tVec, rVec; vec4 lightDir, camTran;
 	model *models;
-	int modelsSize = 0;
-	int time = 0, running = 1, freecamFlag = 0;
+	int modelsSize = 0, time = 0, running = 1, freecamFlag = 0;
+	double xModelRot = X_MODEL_ROT, yModelRot = Y_MODEL_ROT, zModelRot = Z_MODEL_ROT;
 	renderMode mode = MODE_VERTEX;
-	if (argc < 3) {
+	if (argc != 3 && argc != 6) {
 		printf("Error, not enough arguments!\n");
 	} else {
 		/* Argument read*/
@@ -71,6 +71,11 @@ int main(int argc, char **argv) {
 			freecamFlag = 1;
 		} else if (strcmp(argv[2], "--orbit") == 0) {
 			freecamFlag = 0;
+		}
+		if (argc == 6) {
+			xModelRot = atof(argv[3]);
+			yModelRot = atof(argv[4]);
+			zModelRot = atof(argv[5]);
 		}
 		/* Terminal control termios configuration */
 		if (tcgetattr(STDIN_FILENO, &oldTerm) == -1) {
@@ -239,9 +244,9 @@ int main(int argc, char **argv) {
 			}
 			/* Frame generation */
 			newBuffer(&fBuffer, bufferWidth, bufferHeight);
-			models[0].rotationVector.x += X_MODEL_ROT;
-			models[0].rotationVector.y += Y_MODEL_ROT;
-			models[0].rotationVector.z += Z_MODEL_ROT;
+			models[0].rotationVector.x += xModelRot;
+			models[0].rotationVector.y += yModelRot;
+			models[0].rotationVector.z += zModelRot;
 			renderFrame(&fBuffer, &camera, &lightDir, AMBIENT_LIGHT, models, modelsSize, mode);
 			printBuffer(&fBuffer);
 			deleteBuffer(&fBuffer);
